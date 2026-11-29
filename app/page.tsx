@@ -20,21 +20,21 @@ export default function Home() {
   const [screenshot, setScreenShot] = useState<string | null>(null);
   const [screenshotPending, setScreenshotPending] = useState(false);
   const [domainInfo, setDomainInfo] = useState<DomainInfo | null>(null);
-  // Bumped on every new upload or clear so a slow screenshot/RDAP response from an
+  // Incremented on every new upload or clear so a slow screenshot/RDAP response from an
   // earlier upload can't overwrite the current one.
   const runRef = useRef(0);
   const verdict = virusTotalData ? getVerdict(virusTotalData.data.attributes.last_analysis_stats) : null;
 
   function decodeQRCode(file: File): Promise<string | null> {
     return new Promise((resolve) => {
-      const objectURL = URL.createObjectURL(file);
+      let objectURL = URL.createObjectURL(file);
       let img = new Image();
 
       img.onload = () => {
         const canvas = document.createElement('canvas');
         canvas.width = img.naturalWidth;
         canvas.height = img.naturalHeight;
-        const ctx = canvas.getContext("2d");
+        let ctx = canvas.getContext("2d");
 
         if (!ctx) {
           URL.revokeObjectURL(objectURL);
@@ -71,9 +71,9 @@ export default function Home() {
     //    by the new URL() constructor 
     const hasProtocol =
       /^[a-z][a-z\d+.-]*:/i.test(trimmedText) && !/^[^/\s:]+:\d+(\/|$)/.test(trimmedText);
-    const textWithProtocol = hasProtocol ? trimmedText : `https://${trimmedText}`;
+    let textWithProtocol = hasProtocol ? trimmedText : `https://${trimmedText}`;
     try {
-      const url = new URL(textWithProtocol);
+      let url = new URL(textWithProtocol);
       if (url.protocol !== "http:" && url.protocol !== "https:") {
         return null;
       }
@@ -90,10 +90,11 @@ export default function Home() {
   }
 
   const MAX_REQUEST_ATTEMPTS = 10;
+  // a wrapper function for settimeout
   const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
   async function fetchVirusTotal(url: string, rescan = false) {
-    let res = await fetch("/api/virus-total", {
+    let res = await fetch("/api/external/virus-total", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ url, rescan }),
@@ -104,8 +105,12 @@ export default function Home() {
       const data = await res.json().catch(() => null);
 
       if (res.status === 429 && analysisId) {
-        // Quota hit mid-poll: wait as told, then ask again.
+        // Quota hit mid-poll: wait as told, then ask again. 
+        // The Vercel WAF's 429 error doesn't contain retryAfterSeconds, so 
+        // default to a minute
         await sleep((data?.error?.retryAfterSeconds ?? 60) * 1000);
+      } else if (res.status === 429) {
+        throw new Error(data?.error?.message ?? "Too many requests right now. Try again in a minute.");
       } else if (!res.ok) {
         throw new Error(data?.error?.message ?? `HTTP ${res.status}`);
       } else if (data.status === "completed") {
@@ -116,17 +121,15 @@ export default function Home() {
         await sleep((data.pollAfterSeconds ?? 15) * 1000);
       }
 
-      res = await fetch(`/api/virus-total?analysisId=${encodeURIComponent(analysisId!)}`);
+      res = await fetch(`/api/external/virus-total?analysisId=${encodeURIComponent(analysisId!)}`);
     }
 
     throw new Error("VirusTotal is taking longer than expected. Try again in a minute.");
   }
 
-  // Screenshot and RDAP are extras. They never throw: if either fails, the
-  // VirusTotal result still shows.
   async function fetchSiteShot(url: string): Promise<string | null> {
     try {
-      const res = await fetch("/api/site-shot", {
+      const res = await fetch("/api/external/site-shot", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ url }),
@@ -141,7 +144,7 @@ export default function Home() {
 
   async function fetchRDAP(url: string): Promise<DomainInfo | null> {
     try {
-      const res = await fetch("/api/rdap", {
+      const res = await fetch("/api/external/rdap", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ url }),
@@ -184,15 +187,13 @@ export default function Home() {
         return;
       }
 
-      // The screenshot and RDAP lookups don't depend on VirusTotal, so start them
-      // now and let them fill in whenever they finish.
       setScreenshotPending(true);
-      fetchSiteShot(validatedUrl).then((shot) => {
+      fetchSiteShot(validatedUrl).then(shot => {
         if (runRef.current !== run) return;
         setScreenShot(shot);
         setScreenshotPending(false);
       });
-      fetchRDAP(validatedUrl).then((info) => {
+      fetchRDAP(validatedUrl).then(info => {
         if (runRef.current === run) setDomainInfo(info);
       });
 

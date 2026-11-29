@@ -1,19 +1,20 @@
-//   POST /api/virus-total   { url, rescan? }
-//        - rescan false/omitted: look up VirusTotal's stored report. If it is
-//          fresh, return it. If it is stale, rescan it. If VT has never seen
-//          the URL, submit it. Either way you get back "completed" or "pending".
-//        - rescan true: ask VT to re-analyze (falls back to a normal submit if
-//          VT has never seen the URL).
-//
-//   GET  /api/virus-total?analysisId=...
-//        - poll an analysis. "pending" until VT finishes, then "completed"
-//          with the full URL report.
-//
 // Every VT call counts against the public quota (4/min, 500/day), so the
 // client should poll slowly and honor pollAfterSeconds / retryAfterSeconds.
+//
+// Whenever a report is returned as "completed", the server also saves it to the
+// scans table. The saved data comes from VirusTotal's own response (including
+// the URL), never from anything the browser sent. A failed save is logged but
+// doesn't stop the report from reaching the client.
+//
+// A rescan is refused with 429 while the last analysis of the same URL is
+// newer than RESCAN_COOLDOWN_SECONDS.
 
 import { NextResponse, type NextRequest } from "next/server";
-import type { ErrorCode } from "@/types/api";
+import { toReportView } from "@/lib/report";
+import { fail } from "@/lib/server/http";
+import { rescanCooldownRemaining, saveScan } from "@/lib/server/scans";
+import { getAdminClient } from "@/lib/server/supabase";
+import { parseHttpUrl } from "@/lib/url";
 import type { VtAnalysis, VtScanResponse, VtUrlReport } from "@/types/vt";
 
 const VT_BASE = "https://www.virustotal.com/api/v3";
@@ -23,28 +24,23 @@ const TIMEOUT_MS = 10_000;
 const MAX_REPORT_AGE_SECONDS = 24 * 60 * 60; // 24 hours
 
 // Represents how long the client should wait between polls.
-const POLL_AFTER_SECONDS = 15;
+const POLL_AFTER_SECONDS = 30;
 const DEFAULT_RETRY_AFTER_SECONDS = 60;
 
-// Slack when checking that the URL report reflects the finished analysis.
+// allow a little flexibility when checking that the URL report reflects the finished analysis.
 const FRESHNESS_SLACK_SECONDS = 300;
 
 const ANALYSIS_ID = /^u-[0-9a-f]{64}-[0-9a-f]+$/i;
 
-// ---------- small helpers ----------
+const supabase = getAdminClient();
 
-function fail(status: number, code: ErrorCode, message: string, retryAfterSeconds?: number) {
-    return NextResponse.json(
-        { error: { code, message, ...(retryAfterSeconds ? { retryAfterSeconds } : {}) } },
-        { status, headers: retryAfterSeconds ? { "Retry-After": String(retryAfterSeconds) } : undefined },
-    );
-}
+// ---------- small helpers ----------
 
 // Maps a non-OK VT response to a message. 404 is not handled in this
 // function since it means something different for each API call.
 function upstreamFail(res: Response) {
     if (res.status === 429) {
-        const retryAfter = Number(res.headers.get("retry-after"));
+        let retryAfter = Number(res.headers.get("retry-after"));
         return fail(
             429,
             "rate_limited",
@@ -63,33 +59,22 @@ function pending(analysisId: string) {
     );
 }
 
-function completed(report: VtUrlReport) {
+async function completed(report: VtUrlReport) {
+    if (supabase) {
+        try {
+            await saveScan(supabase, toReportView(report));
+        } catch (e) {
+            console.error("Could not save scan", e)
+        }
+    }
     return NextResponse.json({ status: "completed", report });
 }
 
 // Since the client can be bypassed, the server rechecks the things that the client
 // already did.
 function parseUrl(raw: unknown): URL | NextResponse {
-    if (typeof raw !== "string" || raw.trim().length === 0 || raw.length > 2048) {
-        return fail(400, "invalid_url", "Missing or invalid url.");
-    }
-
-    let url: URL;
-    try {
-        url = new URL(raw.trim());
-    } catch {
-        return fail(400, "invalid_url", "Invalid URL.");
-    }
-
-    if (url.protocol !== "http:" && url.protocol !== "https:") {
-        return fail(400, "unsupported_protocol", "Only http and https URLs are supported.");
-    }
-    if (!url.hostname.includes(".")) return fail(400, "invalid_url", "Invalid URL.");
-    if (url.username || url.password) {
-        return fail(400, "invalid_url", "URLs with embedded credentials are not supported.");
-    }
-
-    url.hash = "";
+    const url = parseHttpUrl(raw);
+    if (!url) return fail(400, "invalid_url", "Missing or invalid url.");
     return url;
 }
 
@@ -132,8 +117,8 @@ async function guarded(run: (apiKey: string) => Promise<NextResponse>) {
 // ---------- VT calls ----------
 
 async function readAnalysisId(res: Response): Promise<string | NextResponse> {
-    const json = (await res.json().catch(() => null)) as VtScanResponse | null;
-    const id = json?.data?.id;
+    let json = (await res.json().catch(() => null)) as VtScanResponse | null;
+    let id = json?.data?.id;
     if (!id || !ANALYSIS_ID.test(id)) {
         return fail(502, "upstream_error", "VirusTotal returned an unexpected response.");
     }
@@ -167,6 +152,12 @@ async function startAnalysis(
 
 // ---------- handlers ----------
 
+//   POST /api/external/virus-total   { url, rescan? }
+//        - rescan false/omitted: look up VirusTotal's stored report. If it is
+//          fresh, return it. If it is stale, rescan it. If VT has never seen
+//          the URL, submit it. Either way you get back "completed" or "pending".
+//        - rescan true: ask VT to re-analyze (falls back to a normal submit if
+//          VT has never seen the URL).
 export async function POST(req: NextRequest) {
     return guarded(async (apiKey) => {
         const body = (await req.json().catch(() => null)) as { url?: unknown; rescan?: unknown } | null;
@@ -190,16 +181,31 @@ export async function POST(req: NextRequest) {
             } else if (existing.status !== 404) {
                 return upstreamFail(existing);
             }
-            // 404: VT has never seen it, so fall through to a plain submit
+            // 404: VT has never seen it, so continue to the submit part
+        }
+
+        if (rescan && supabase) {
+            let waitSeconds = await rescanCooldownRemaining(supabase, url).catch((e) => {
+                // if there's an issue checking the cooldown with the database, then just
+                // allow the scan
+                console.error("Could not check the rescan cooldown", e); 
+                return 0;
+            });
+            if (waitSeconds > 0) {
+                return fail(429, "rate_limited", "This link was analyzed a moment ago. Try again shortly.", waitSeconds);
+            }
         }
 
         // 2) Submit it (new URL) or re-analyze it (rescan / stale)
-        const analysisId = await startAnalysis(href, urlId, apiKey, rescan);
+        let analysisId = await startAnalysis(href, urlId, apiKey, rescan);
         if (analysisId instanceof NextResponse) return analysisId;
         return pending(analysisId);
     });
 }
 
+//   GET  /api/external/virus-total?analysisId=...
+//        - poll an analysis. "pending" until VT finishes, then "completed"
+//          with the full URL report.
 export async function GET(req: NextRequest) {
     return guarded(async (apiKey) => {
         const analysisId = req.nextUrl.searchParams.get("analysisId");

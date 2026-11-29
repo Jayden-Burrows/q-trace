@@ -49,7 +49,7 @@ export default function EngineTable({ engines, onClear }: EngineTableProps) {
                     <thead>
                         <tr>
                             <th scope="col" className="label-mono py-3 pr-4 font-normal">Engine</th>
-                            <th scope="col" className="label-mono py-3 pr-4 font-normal">Method</th>
+                            <th scope="col" className="label-mono py-3 pr-4 font-normal">Category</th>
                             <th scope="col" className="label-mono py-3 text-right font-normal sm:text-left">Verdict</th>
                         </tr>
                     </thead>
@@ -57,7 +57,7 @@ export default function EngineTable({ engines, onClear }: EngineTableProps) {
                         {visible.map((engine) => (
                             <tr key={engine.name} className="border-t border-line">
                                 <th scope="row" className="py-3.5 pr-4 text-left font-semibold">{engine.name}</th>
-                                <td className="py-3.5 pr-4 capitalize text-muted">{engine.method}</td>
+                                <td className="py-3.5 pr-4 capitalize text-muted">{engine.category}</td>
                                 <td className="py-3.5 text-right sm:text-left">
                                     <span
                                         className={`inline-block border px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.1em] ${CHIP_TONES[engine.category]}`}

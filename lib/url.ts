@@ -1,7 +1,7 @@
 import { getDomain } from "tldts";
 
-// Strict URL check for server routes. The client already normalizes, but it can be
-// bypassed, so every route re-validates. Returns null for anything unusable.
+// Check the URL for server routes since client checks can be bypassed. Return null for 
+// any unusable input
 export function parseHttpUrl(raw: unknown): URL | null {
     if (typeof raw !== "string" || raw.trim().length === 0 || raw.length > 2048) return null;
 
@@ -16,7 +16,7 @@ export function parseHttpUrl(raw: unknown): URL | null {
     if (!url.hostname.includes(".")) return null;
     if (url.username || url.password) return null;
 
-    url.hash = ""; // keeps the id identical to the client's and VirusTotal's
+    url.hash = ""; 
     return url;
 }
 

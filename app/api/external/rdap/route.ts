@@ -1,10 +1,3 @@
-// app/api/rdap/route.ts
-//
-//   POST /api/rdap   { url }
-//        Looks up registration data (registrar, dates, nameservers) for the URL's
-//        registrable domain through rdap.org, which redirects to the right registry.
-//        Results are cached in the domains table: registration data changes rarely.
-
 import { NextResponse, type NextRequest } from "next/server";
 import { fail } from "@/lib/server/http";
 import { getAdminClient } from "@/lib/server/supabase";
@@ -17,7 +10,7 @@ import type { RdapDomainResponse } from "@/types/rdap";
 const RDAP_BASE = "https://rdap.org/domain/";
 const TIMEOUT_MS = 10_000;
 
-const FOUND_MAX_AGE_SECONDS = 7 * 24 * 60 * 60;
+const FOUND_MAX_AGE_SECONDS = 7 * 24 * 60 * 60; // 7 days
 const NOT_FOUND_MAX_AGE_SECONDS = 24 * 60 * 60; // retry sooner: could be a TLD with no RDAP
 
 type DomainRow = {
@@ -56,6 +49,10 @@ const toRow = (d: DomainInfo): DomainRow => ({
     fetched_at: d.fetchedAt,
 });
 
+//   POST /api/external/rdap   { url }
+//        Looks up registration data (registrar, dates, nameservers) for the URL's
+//        registrable domain through rdap.org, which redirects to the right registry.
+//        Results are cached in the domains table: registration data changes rarely.
 export async function POST(req: NextRequest) {
     const supabase = getAdminClient();
     if (!supabase) return fail(500, "upstream_error", "Server is not connected to the database.");

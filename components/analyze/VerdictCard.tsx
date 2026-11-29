@@ -51,20 +51,18 @@ const STAT_CELLS = [
 ] as const;
 
 export default function VerdictCard({ view, fileName }: VerdictCardProps) {
-    const tone = TONES[view.verdict];
-    const copy = VERDICT_COPY[view.verdict];
+    let tone = TONES[view.verdict];
+    let copy = VERDICT_COPY[view.verdict];
 
     // Details come from the scanned page itself, so they are shown as plain text only.
-    const rows: { label: string; value: string | null; mono?: boolean; clamp?: boolean }[] = [
+    let rows: { label: string; value: string | null; mono?: boolean; clamp?: boolean }[] = [
         { label: "Title", value: view.site.title },
-        { label: "Type", value: view.site.type },
         { label: "Description", value: view.site.description, clamp: true },
-        { label: "Category", value: view.site.category },
     ];
-    if (view.finalUrl) {
+    if (view.finalUrl && view.finalUrl !== view.url) {
         rows.push({ label: "Redirects to", value: view.finalUrl, mono: true });
     }
-    const hasSiteDetails = rows.some((row) => row.value);
+    let hasSiteDetails = rows.some((row) => row.value);
 
     return (
         <article aria-labelledby="verdict-heading" className="overflow-hidden border border-line bg-surface">
@@ -105,6 +103,7 @@ export default function VerdictCard({ view, fileName }: VerdictCardProps) {
                 <div className="min-w-0">
                     {hasSiteDetails ? (
                         <dl>
+                            <p className="label-mono mb-2 text-muted">Page text (untrusted)</p>
                             {rows.map((row) => (
                                 <div
                                     key={row.label}

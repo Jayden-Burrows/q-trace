@@ -5,7 +5,6 @@ export type VtErrorBody = { error: { code: string; message: string } };
 export type VtEngineResult = {
   engine_name: string;
   category: string;
-  method: string;
   result: string;
 };
 
@@ -36,13 +35,7 @@ export type VtUrlReport = {
         timeout: number;
       };
       last_analysis_results: Record<string, VtEngineResult>;
-      categories?: Record<string, string>;
-      threat_names?: string[];
-      tags?: string[];
-      // Page details VirusTotal captured. All of it is untrusted text from
-      // the scanned site, so it must only ever be rendered as plain text.
       title?: string;
-      web_category?: string;
       html_meta?: Record<string, string[]>; // e.g. "og:type": ["website"]
     };
   };
@@ -54,7 +47,6 @@ export type VtSubmitResponse = { data: { type: "analysis"; id: string } };
 export type VtAnalysisStatus = "queued" | "in-progress" | "completed";
 
 // Response to GET /analyses/{id}: only the fields the route reads.
-// Note it uses "stats"/"results", not "last_analysis_*" like the URL report.
 export type VtAnalysis = {
   data: {
     id: string;

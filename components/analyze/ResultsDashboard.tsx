@@ -28,7 +28,7 @@ export default function ResultsDashboard({ report, fileName, screenshot, screens
             {screenshotPending && !screenshot && (
                 <div className="mt-6 aspect-[4/3] w-full animate-pulse rounded-lg bg-ink/10" aria-hidden="true" />
             )}
-            {screenshot && (
+            {screenshot ? (
                 // unoptimized: the file is already a 1024px webp, so skip the image optimizer
                 <Image
                     src={screenshot}
@@ -38,7 +38,11 @@ export default function ResultsDashboard({ report, fileName, screenshot, screens
                     unoptimized
                     className="mt-6 h-auto w-full rounded-lg"
                 />
-            )}
+            ) : 
+                <div className="mt-6 aspect-[4/3] w-full rounded-lg bg-ink/10">
+                    <p>Screenshot Unavailable</p>    
+                </div>
+            }
             <EngineTable engines={view.engines} onClear={onClear} />
             {isHarmful && <ReportPanel view={view} rdapInfo={rdapInfo} />}
         </div>
