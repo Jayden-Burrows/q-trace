@@ -1,0 +1,28 @@
+$kind: http-request
+url: "{{baseUrl}}/api/qr-code/stats"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("200", function () { pm.response.to.have.status(200); });
+      const json = pm.response.json();
+      pm.test("Shape", function () {
+          pm.expect(json).to.have.keys(["totals", "scansPerDay", "threatTypes", "recentFlagged"]);
+          pm.expect(json.totals).to.have.all.keys("codes", "flaggedPercent", "scansToday");
+      });
+      pm.test("30 consecutive days, zeros included", function () {
+          pm.expect(json.scansPerDay.length).to.eql(30);
+          pm.expect(json.scansPerDay[0].date < json.scansPerDay[29].date).to.be.true;
+      });
+      pm.test("flaggedPercent is 0-100", function () {
+          pm.expect(json.totals.flaggedPercent).to.be.within(0, 100);
+      });
+      pm.test("No url leaks and at most 5 recent flagged", function () {
+          pm.expect(json.recentFlagged.length).to.be.at.most(5);
+          json.recentFlagged.forEach(function (i) { pm.expect(i).to.not.have.property("url"); });
+      });
+      pm.test("Cached for 5 minutes", function () {
+          pm.expect(pm.response.headers.get("Cache-Control")).to.include("s-maxage=300");
+      });
+    language: text/javascript
+order: 11000

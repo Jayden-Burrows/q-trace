@@ -1,0 +1,18 @@
+$kind: http-request
+url: "{{baseUrl}}/api/qr-code?verdict=malicious&threatType=phishing"
+method: GET
+queryParams:
+  verdict: malicious
+  threatType: phishing
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("200", function () { pm.response.to.have.status(200); });
+      pm.test("Both filters apply", function () {
+          pm.response.json().items.forEach(function (i) {
+              pm.expect(i.latestVerdict).to.eql("malicious");
+              pm.expect(i.latestThreatType).to.eql("phishing");
+          });
+      });
+    language: text/javascript
+order: 5000

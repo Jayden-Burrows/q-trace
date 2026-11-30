@@ -1,0 +1,13 @@
+# Use this workspace to collaborate
+workspace:
+  id: 9642e604-011c-46e2-875a-192f483427ae
+
+cloudResources:
+  collections:
+    ../postman/collections/q-trace API: eb20a864-419a-4ec5-94e4-79c61da554dd
+
+# All resources in the `postman/` folder are automatically registered in Local View.
+# Point to additional files outside the `postman/` folder to register them individually. Example:
+#localResources:
+#  collections:
+#    - ../tests/E2E Test Collection/

@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{baseUrl}}/api/qr-code?threatType=phishing"
+method: GET
+queryParams:
+  threatType: phishing
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("200", function () { pm.response.to.have.status(200); });
+      pm.test("Every item is phishing", function () {
+          pm.response.json().items.forEach(function (i) { pm.expect(i.latestThreatType).to.eql("phishing"); });
+      });
+    language: text/javascript
+order: 4000

@@ -1,0 +1,7 @@
+$kind: collection
+description: Tests for the q-trace API routes. Start the app with `npm run dev` first (it needs SUPABASE_URL and SUPABASE_SECRET_KEY in .env.local).
+variables:
+  baseUrl: http://localhost:3000
+  qrId: ""
+  analysisId: ""
+  testUrl: https://example.com/

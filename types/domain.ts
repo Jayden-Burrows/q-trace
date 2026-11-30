@@ -35,17 +35,16 @@ export type Report = {
     pageDescription: string | null;
 };
 
-// for the QR code table in supabase
-export type QrCode = {
+// A row of the qr_code_summary view in supabase as the 
+// public api returns it. The url field is excluded for privacy
+// reasons since a full URL can hold sensitive user tokens.
+export type QrCodeCard = {
     id: string;
-    url: string;
     hostname: string;
-    registrableDomain: string | null;
-    firstSeenAt: string;
-    scanCount: number;
     latestVerdict: Verdict | null;
     latestThreatType: ThreatType | null;
     lastCheckedAt: string | null;
+    scanCount: number;
 };
 
 // for the domains table in supabase
