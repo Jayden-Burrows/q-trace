@@ -23,7 +23,7 @@ export type CodeDetailResponse = {
 
 export type StatsResponse = {
     totals: { codes: number; flaggedPercent: number; scansToday: number };
-    scansPerDay: { date: string; scans: number; flagged: number }[]; // one entry per day, zeros included
+    scansPerDay: { date: string; scans: number; flagged: number }[]; // one entry per day with zeros included
     threatTypes: { type: ThreatType; count: number }[];
     recentFlagged: QrCodeCard[];
 };

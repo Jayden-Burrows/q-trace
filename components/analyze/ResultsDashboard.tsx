@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import type { VtUrlReport } from "@/types/vt";
 import { toReportView } from "@/lib/report";
 import type { DomainInfo } from "@/types/domain";
@@ -21,6 +21,7 @@ type ResultsDashboardProps = {
 export default function ResultsDashboard({ report, fileName, screenshot, screenshotPending, rdapInfo, onClear }: ResultsDashboardProps) {
     const view = useMemo(() => toReportView(report), [report]);
     const isHarmful = view.verdict === "malicious" || view.verdict === "suspicious";
+    const [isImageBlurred, setIsImageBlurred] = useState<boolean>(true);
 
     return (
         <div>
@@ -29,18 +30,20 @@ export default function ResultsDashboard({ report, fileName, screenshot, screens
                 <div className="mt-6 aspect-[4/3] w-full animate-pulse rounded-lg bg-ink/10" aria-hidden="true" />
             )}
             {screenshot ? (
-                // unoptimized: the file is already a 1024px webp, so skip the image optimizer
-                <Image
-                    src={screenshot}
-                    alt={`Screenshot of ${view.hostname}`}
-                    width={1024}
-                    height={768}
-                    unoptimized
-                    className="mt-6 h-auto w-full rounded-lg"
-                />
-            ) : 
+                <div>
+                    <Image
+                        src={screenshot}
+                        alt={`Screenshot of ${view.hostname}`}
+                        width={1024}
+                        height={768}
+                        unoptimized
+                        className={"mt-6 h-auto w-full rounded-lg" + (isImageBlurred ? " blur-md rounded-lg" : "")}
+                    />
+                    <button onClick={() => setIsImageBlurred(() => !isImageBlurred)}>Reveal screenshot</button>
+                </div>
+            ) :
                 <div className="mt-6 aspect-[4/3] w-full rounded-lg bg-ink/10">
-                    <p>Screenshot Unavailable</p>    
+                    <p>Screenshot Unavailable</p>
                 </div>
             }
             <EngineTable engines={view.engines} onClear={onClear} />

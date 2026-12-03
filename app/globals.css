@@ -8,7 +8,6 @@
   --ink: #111513;
   --muted: #5b6460;
   --line: #d9ded8;
-  --grid: rgba(17, 21, 19, 0.045);
 
   /* harmless */
   --lime: #c9f25a;
@@ -17,20 +16,30 @@
   --ok-wash: #e4f6b4;
 
   /* malicious */
-  --alarm: #ea5a40;
-  --alarm-ink: #b02e16;
-  --alarm-wash: #fff0ec;
+  --alarm: #f63049;
+  --alarm-ink: #a3122d;
+  --alarm-wash: #fde3e7;
   --alarm-line: #f2b6a9;
 
   /* suspicious */
-  --warn: #e3a312;
-  --warn-ink: #8f6a02;
-  --warn-wash: #fdf2c3;
-  --warn-line: #ecd27a;
+  --warn: #892850;
+  --warn-ink: #6e1e4a;
+  --warn-wash: #f0ddeb;
+  --warn-line: #a26e83;
 
   /* undetected / unknown */
   --quiet: #8b948f;
   --quiet-wash: #e8ebe6;
+
+  /* wave layers (back / front) per state, from the mockups */
+  --wave-idle-a: #d6e3ee;
+  --wave-idle-b: #e6eef5;
+  --wave-ok-a: #d1ec8c;
+  --wave-ok-b: #e6f6bd;
+  --wave-warn-a: #dcb9de;
+  --wave-warn-b: #efdcef;
+  --wave-alarm-a: #fbb3bd;
+  --wave-alarm-b: #fddadf;
 }
 
 @theme inline {
@@ -58,18 +67,57 @@
   --color-quiet: var(--quiet);
   --color-quiet-wash: var(--quiet-wash);
 
-  --font-display: var(--font-khand), "Arial Narrow", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "Switzer", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-serif: var(--font-mitr), ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-display: var(--font-lora), "Helvetica", "Arial narrow", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-nunito), ui-sans-serif, system-ui, sans-serif;
+}
+
+@theme {
+  --animate-scan-sweep: scan-sweep 3s ease-in-out infinite alternate;
+  --animate-scan-pop: scan-pop 6s ease-in-out infinite;
+  --animate-wave-drift: wave-drift 26s linear infinite;
+  --animate-wave-drift-slow: wave-drift 40s linear infinite reverse;
+
+  @keyframes scan-sweep {
+    from {
+      translate: 0 -100%;
+    }
+
+    to {
+      translate: 0 0;
+    }
+  }
+
+  @keyframes scan-pop {
+
+    0%,
+    35% {
+      opacity: 0;
+      translate: 0 24px;
+    }
+
+    45%,
+    85% {
+      opacity: 1;
+      translate: 0 0;
+    }
+
+    100% {
+      opacity: 0;
+      translate: 0 0;
+    }
+  }
+
+  @keyframes wave-drift {
+    to {
+      translate: -50% 0;
+    }
+  }
 }
 
 @layer base {
   body {
     background-color: var(--canvas);
-    background-image:
-      linear-gradient(var(--grid) 1px, transparent 1px),
-      linear-gradient(90deg, var(--grid) 1px, transparent 1px);
-    background-size: 84px 84px, 84px 84px;
     color: var(--ink);
   }
 
@@ -86,9 +134,30 @@
 
 @layer components {
 
+  /* WaveBackground colours follow data-verdict */
+  .wave-bg {
+    --wave-a: var(--wave-idle-a);
+    --wave-b: var(--wave-idle-b);
+  }
+
+  .wave-bg[data-verdict="harmless"] {
+    --wave-a: var(--wave-ok-a);
+    --wave-b: var(--wave-ok-b);
+  }
+
+  .wave-bg[data-verdict="suspicious"] {
+    --wave-a: var(--wave-warn-a);
+    --wave-b: var(--wave-warn-b);
+  }
+
+  .wave-bg[data-verdict="malicious"] {
+    --wave-a: var(--wave-alarm-a);
+    --wave-b: var(--wave-alarm-b);
+  }
+
   /* Small tracked labels used for data headings and chips */
-  .label-mono {
-    font-family: var(--font-mono);
+  .label-serif {
+    font-family: var(--font-serif);
     font-size: 0.6875rem;
     line-height: 1.2;
     letter-spacing: 0.14em;
@@ -97,97 +166,6 @@
   }
 }
 
-/* The ring draws itself once when results arrive */
-@media (prefers-reduced-motion: no-preference) {
-  .donut-seg {
-    animation: donut-sweep 900ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
-  }
-
-  @keyframes donut-sweep {
-    from {
-      stroke-dasharray: 0 100;
-    }
-  }
-}
-
-/* ---- Ambient status blob ------------------------------------------------
-   Two blurred, slowly morphing shapes fixed behind the page. Their colour
-   follows the verdict via data-verdict on .ambient. */
-.ambient {
-  --blob: var(--lime);
-  --blob-opacity: 0.3;
-  position: fixed;
-  inset: 0;
-  z-index: -10;
-  overflow: hidden;
-  pointer-events: none;
-}
-
-.ambient[data-verdict="malicious"] {
-  --blob: var(--alarm);
-  --blob-opacity: 0.24;
-}
-
-.ambient[data-verdict="suspicious"] {
-  --blob: var(--warn);
-  --blob-opacity: 0.28;
-}
-
-.ambient[data-verdict="harmless"] {
-  --blob: var(--lime);
-  --blob-opacity: 0.32;
-}
-
-.ambient[data-verdict="undetected"] {
-  --blob: var(--quiet);
-  --blob-opacity: 0.24;
-}
-
-.ambient-blob {
-  position: absolute;
-  background-color: var(--blob);
-  opacity: var(--blob-opacity);
-  filter: blur(72px);
-  will-change: transform;
-  transition: background-color 900ms ease, opacity 900ms ease;
-}
-
-.ambient-blob-a {
-  width: 46rem;
-  height: 38rem;
-  top: -12rem;
-  left: -10rem;
-  border-radius: 63% 37% 54% 46% / 55% 48% 52% 45%;
-}
-
-.ambient-blob-b {
-  width: 34rem;
-  height: 30rem;
-  right: -8rem;
-  bottom: -10rem;
-  border-radius: 40% 60% 35% 65% / 55% 40% 60% 45%;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .ambient-blob-a {
-    animation: blob-a 26s ease-in-out infinite alternate;
-  }
-
-  .ambient-blob-b {
-    animation: blob-b 32s ease-in-out infinite alternate;
-  }
-
-  @keyframes blob-a {
-    to {
-      transform: translate(5rem, 4rem) rotate(16deg) scale(1.08);
-      border-radius: 40% 60% 46% 54% / 48% 58% 42% 52%;
-    }
-  }
-
-  @keyframes blob-b {
-    to {
-      transform: translate(-6rem, -3rem) rotate(-14deg) scale(1.1);
-      border-radius: 58% 42% 60% 40% / 42% 56% 44% 58%;
-    }
-  }
+html {
+  font-size: 14px;
 }

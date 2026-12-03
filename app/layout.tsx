@@ -1,10 +1,25 @@
 // app/layout.tsx
 import type { Metadata } from "next";
-import { Khand, JetBrains_Mono } from "next/font/google";
+import { Mitr, Lora, Nunito_Sans } from "next/font/google";
 import "./globals.css";
 
-const khand = Khand({ subsets: ["latin"], weight: ["600", "700"], variable: "--font-khand", display: "swap" });
-const jetbrains = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains", display: "swap" });
+const mitr = Mitr({
+  subsets: ['latin'],
+  weight: ['500'],
+  variable: "--font-mitr"
+});
+
+const lora = Lora({
+  subsets: ['latin'],
+  style: ['normal', 'italic'],
+  variable: "--font-lora"
+});
+
+const nunito = Nunito_Sans({
+  subsets: ['latin'],
+  variable: "--font-nunito"
+});
+
 
 export const metadata: Metadata = {
   title: "Q-trace",
@@ -13,7 +28,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${khand.variable} ${jetbrains.variable} h-full antialiased`}>
+    <html lang="en" className={`${mitr.variable} ${lora.variable} ${nunito.variable} font-sans h-full antialiased`}>
       <head>
         <link rel="preconnect" href="https://api.fontshare.com" />
         <link rel="preconnect" href="https://cdn.fontshare.com" crossOrigin="anonymous" />
