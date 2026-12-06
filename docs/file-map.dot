@@ -1,0 +1,154 @@
+digraph files {
+  graph [rankdir=LR, fontname="Helvetica", fontsize=12, nodesep=0.18, ranksep=0.9, splines=true, compound=true, pad=0.3, newrank=true];
+  node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, margin="0.10,0.05", color="#555555", penwidth=0.8];
+  edge  [color="#7a7f7b", arrowsize=0.55, penwidth=0.8];
+  subgraph cluster_pages { label="app/ — screens"; labeljust=l; fontsize=12; fontname="Helvetica-Bold"; style="rounded,filled"; color="#bbbbbb"; fillcolor="#fde8c833";
+    "app/layout.tsx" [label=<<B>layout.tsx</B><BR/><FONT POINT-SIZE="9">Root layout: fonts and page shell</FONT>>, fillcolor="#fde8c8"];
+    "app/page.tsx" [label=<<B>page.tsx (home)</B><BR/><FONT POINT-SIZE="9">Home: totals, charts, recently flagged</FONT>>, fillcolor="#fde8c8"];
+    "app/qr-code/[id]/page.tsx" [label=<<B>[id]/page.tsx</B><BR/><FONT POINT-SIZE="9">One code: screenshot, latest scan,<BR/>timeline, rescan button</FONT>>, fillcolor="#fde8c8"];
+    "app/qr-code/page.tsx" [label=<<B>qr-code/page.tsx</B><BR/><FONT POINT-SIZE="9">Library: filter + paginate codes</FONT>>, fillcolor="#fde8c8"];
+    "app/upload/page.tsx" [label=<<B>upload/page.tsx</B><BR/><FONT POINT-SIZE="9">Upload: decode a QR image,<BR/>show the scan result</FONT>>, fillcolor="#fde8c8"];
+  }
+  subgraph cluster_api { label="app/api/ — server routes"; labeljust=l; fontsize=12; fontname="Helvetica-Bold"; style="rounded,filled"; color="#bbbbbb"; fillcolor="#e9d9f533";
+    "app/api/external/rdap/route.ts" [label=<<B>external/rdap/route.ts</B><BR/><FONT POINT-SIZE="9">POST domain registration lookup</FONT>>, fillcolor="#e9d9f5"];
+    "app/api/external/site-shot/route.ts" [label=<<B>external/site-shot/route.ts</B><BR/><FONT POINT-SIZE="9">POST screenshot of a URL</FONT>>, fillcolor="#e9d9f5"];
+    "app/api/external/virus-total/route.ts" [label=<<B>external/virus-total/route.ts</B><BR/><FONT POINT-SIZE="9">POST submit URL / GET poll,<BR/>saves the scan</FONT>>, fillcolor="#e9d9f5"];
+    "app/api/qr-code/[id]/rescan/route.ts" [label=<<B>qr-code/[id]/rescan/route.ts</B><BR/><FONT POINT-SIZE="9">POST start rescan / GET poll it</FONT>>, fillcolor="#e9d9f5"];
+    "app/api/qr-code/[id]/route.ts" [label=<<B>qr-code/[id]/route.ts</B><BR/><FONT POINT-SIZE="9">GET one code + its scans</FONT>>, fillcolor="#e9d9f5"];
+    "app/api/qr-code/route.ts" [label=<<B>qr-code/route.ts</B><BR/><FONT POINT-SIZE="9">GET list (filters, pages)</FONT>>, fillcolor="#e9d9f5"];
+    "app/api/qr-code/stats/route.ts" [label=<<B>qr-code/stats/route.ts</B><BR/><FONT POINT-SIZE="9">GET home-page statistics</FONT>>, fillcolor="#e9d9f5"];
+  }
+  subgraph cluster_clayout { label="components/layout"; labeljust=l; fontsize=12; fontname="Helvetica-Bold"; style="rounded,filled"; color="#bbbbbb"; fillcolor="#d9e8fb33";
+    "components/layout/NavBar.tsx" [label=<<B>NavBar.tsx</B><BR/><FONT POINT-SIZE="9">Top navigation</FONT>>, fillcolor="#d9e8fb"];
+    "components/layout/PageShell.tsx" [label=<<B>PageShell.tsx</B><BR/><FONT POINT-SIZE="9">Page frame: canvas, waves, nav</FONT>>, fillcolor="#d9e8fb"];
+    "components/layout/WaveBackground.tsx" [label=<<B>WaveBackground.tsx</B><BR/><FONT POINT-SIZE="9">Waves coloured by verdict</FONT>>, fillcolor="#d9e8fb"];
+  }
+  subgraph cluster_cui { label="components/ui"; labeljust=l; fontsize=12; fontname="Helvetica-Bold"; style="rounded,filled"; color="#bbbbbb"; fillcolor="#d9e8fb33";
+    "components/ui/VerdictBadge.tsx" [label=<<B>VerdictBadge.tsx</B><BR/><FONT POINT-SIZE="9">Verdict + threat pill</FONT>>, fillcolor="#d9e8fb"];
+    "components/ui/icons.tsx" [label=<<B>icons.tsx</B><BR/><FONT POINT-SIZE="9">SVG icons</FONT><BR/><FONT POINT-SIZE="8" COLOR="#8a2a2a">used by 7 files</FONT>>, fillcolor="#d9e8fb"];
+    "components/ui/styles.ts" [label=<<B>styles.ts</B><BR/><FONT POINT-SIZE="9">Shared panel class strings</FONT><BR/><FONT POINT-SIZE="8" COLOR="#8a2a2a">used by 3 files</FONT>>, fillcolor="#d9e8fb"];
+  }
+  subgraph cluster_chome { label="components/home"; labeljust=l; fontsize=12; fontname="Helvetica-Bold"; style="rounded,filled"; color="#bbbbbb"; fillcolor="#d9e8fb33";
+    "components/home/ScanDemo.tsx" [label=<<B>ScanDemo.tsx</B><BR/><FONT POINT-SIZE="9">Phone-scanning animation</FONT>>, fillcolor="#d9e8fb"];
+    "components/home/badgeFor.ts" [label=<<B>badgeFor.ts</B><BR/><FONT POINT-SIZE="9">Badge for recently-flagged rows</FONT>>, fillcolor="#d9e8fb"];
+  }
+  subgraph cluster_clib { label="components/library"; labeljust=l; fontsize=12; fontname="Helvetica-Bold"; style="rounded,filled"; color="#bbbbbb"; fillcolor="#d9e8fb33";
+    "components/library/ChipGroup.tsx" [label=<<B>ChipGroup.tsx</B><BR/><FONT POINT-SIZE="9">Filter chip buttons</FONT>>, fillcolor="#d9e8fb"];
+    "components/library/CodeCard.tsx" [label=<<B>CodeCard.tsx</B><BR/><FONT POINT-SIZE="9">One code in the grid</FONT>>, fillcolor="#d9e8fb"];
+    "components/library/Pagination.tsx" [label=<<B>Pagination.tsx</B><BR/><FONT POINT-SIZE="9">Prev / 1 2 … 9 / Next</FONT>>, fillcolor="#d9e8fb"];
+    "components/library/QrThumb.tsx" [label=<<B>QrThumb.tsx</B><BR/><FONT POINT-SIZE="9">QR drawn in the browser</FONT>>, fillcolor="#d9e8fb"];
+  }
+  subgraph cluster_cdet { label="components/detail"; labeljust=l; fontsize=12; fontname="Helvetica-Bold"; style="rounded,filled"; color="#bbbbbb"; fillcolor="#d9e8fb33";
+    "components/detail/ScanDetails.tsx" [label=<<B>ScanDetails.tsx</B><BR/><FONT POINT-SIZE="9">Counts, engines, page info</FONT>>, fillcolor="#d9e8fb"];
+    "components/detail/Timeline.tsx" [label=<<B>Timeline.tsx</B><BR/><FONT POINT-SIZE="9">Expandable scan history</FONT>>, fillcolor="#d9e8fb"];
+  }
+  subgraph cluster_cup { label="components/upload"; labeljust=l; fontsize=12; fontname="Helvetica-Bold"; style="rounded,filled"; color="#bbbbbb"; fillcolor="#d9e8fb33";
+    "components/upload/CopyButton.tsx" [label=<<B>CopyButton.tsx</B><BR/><FONT POINT-SIZE="9">Copy-to-clipboard button</FONT>>, fillcolor="#d9e8fb"];
+    "components/upload/DonutChart.tsx" [label=<<B>DonutChart.tsx</B><BR/><FONT POINT-SIZE="9">Engine verdict donut</FONT>>, fillcolor="#d9e8fb"];
+    "components/upload/EngineTable.tsx" [label=<<B>EngineTable.tsx</B><BR/><FONT POINT-SIZE="9">Per-engine results</FONT>>, fillcolor="#d9e8fb"];
+    "components/upload/FileUpload.tsx" [label=<<B>FileUpload.tsx</B><BR/><FONT POINT-SIZE="9">Drop / choose / paste / camera</FONT>>, fillcolor="#d9e8fb"];
+    "components/upload/ReportPanel.tsx" [label=<<B>ReportPanel.tsx</B><BR/><FONT POINT-SIZE="9">Report text to copy</FONT>>, fillcolor="#d9e8fb"];
+    "components/upload/ResultsDashboard.tsx" [label=<<B>ResultsDashboard.tsx</B><BR/><FONT POINT-SIZE="9">Lays out the scan result</FONT>>, fillcolor="#d9e8fb"];
+    "components/upload/StatusPanels.tsx" [label=<<B>StatusPanels.tsx</B><BR/><FONT POINT-SIZE="9">Empty, loading, error panels</FONT>>, fillcolor="#d9e8fb"];
+    "components/upload/VerdictCard.tsx" [label=<<B>VerdictCard.tsx</B><BR/><FONT POINT-SIZE="9">Headline, donut, overview</FONT>>, fillcolor="#d9e8fb"];
+  }
+  subgraph cluster_lclient { label="lib/client — browser only"; labeljust=l; fontsize=12; fontname="Helvetica-Bold"; style="rounded,filled"; color="#bbbbbb"; fillcolor="#d8f2d033";
+    "lib/client/api.ts" [label=<<B>api.ts</B><BR/><FONT POINT-SIZE="9">Calls to /api/external/*</FONT>>, fillcolor="#d8f2d0"];
+    "lib/client/clipboard.ts" [label=<<B>clipboard.ts</B><BR/><FONT POINT-SIZE="9">copyText()</FONT>>, fillcolor="#d8f2d0"];
+    "lib/client/decode-qr.ts" [label=<<B>decode-qr.ts</B><BR/><FONT POINT-SIZE="9">Read QR text from an image</FONT>>, fillcolor="#d8f2d0"];
+    "lib/client/rescan.ts" [label=<<B>rescan.ts</B><BR/><FONT POINT-SIZE="9">Start + poll a rescan</FONT>>, fillcolor="#d8f2d0"];
+    "lib/client/useInView.ts" [label=<<B>useInView.ts</B><BR/><FONT POINT-SIZE="9">Hook: is it on screen?</FONT>>, fillcolor="#d8f2d0"];
+  }
+  subgraph cluster_lshared { label="lib/ — shared (browser + server)"; labeljust=l; fontsize=12; fontname="Helvetica-Bold"; style="rounded,filled"; color="#bbbbbb"; fillcolor="#eef7c933";
+    "lib/charts.ts" [label=<<B>charts.ts</B><BR/><FONT POINT-SIZE="9">Chart.js setup + data</FONT>>, fillcolor="#eef7c9"];
+    "lib/domain.ts" [label=<<B>domain.ts</B><BR/><FONT POINT-SIZE="9">Shared constants (verdicts, cooldown)</FONT><BR/><FONT POINT-SIZE="8" COLOR="#8a2a2a">used by 4 files</FONT>>, fillcolor="#eef7c9"];
+    "lib/report/index.ts" [label=<<B>report/index.ts</B><BR/><FONT POINT-SIZE="9">Re-exports report/*</FONT>>, fillcolor="#eef7c9"];
+    "lib/report/text.ts" [label=<<B>text.ts</B><BR/><FONT POINT-SIZE="9">Overview + report text</FONT>>, fillcolor="#eef7c9"];
+    "lib/report/verdict.ts" [label=<<B>verdict.ts</B><BR/><FONT POINT-SIZE="9">Verdict + threat-type rules</FONT>>, fillcolor="#eef7c9"];
+    "lib/report/view.ts" [label=<<B>view.ts</B><BR/><FONT POINT-SIZE="9">VirusTotal report → ReportView</FONT>>, fillcolor="#eef7c9"];
+    "lib/utils/time.ts" [label=<<B>time.ts</B><BR/><FONT POINT-SIZE="9">sleep, timeAgo, date formats</FONT><BR/><FONT POINT-SIZE="8" COLOR="#8a2a2a">used by 7 files</FONT>>, fillcolor="#eef7c9"];
+    "lib/utils/url.ts" [label=<<B>url.ts</B><BR/><FONT POINT-SIZE="9">URL checks, registrable domain</FONT><BR/><FONT POINT-SIZE="8" COLOR="#8a2a2a">used by 6 files</FONT>>, fillcolor="#eef7c9"];
+  }
+  subgraph cluster_sdb { label="lib/server/db"; labeljust=l; fontsize=12; fontname="Helvetica-Bold"; style="rounded,filled"; color="#bbbbbb"; fillcolor="#e9d9f533";
+    "lib/server/db/qr-codes.ts" [label=<<B>qr-codes.ts</B><BR/><FONT POINT-SIZE="9">Card columns + row mapping</FONT>>, fillcolor="#e9d9f5"];
+    "lib/server/db/scans.ts" [label=<<B>scans.ts</B><BR/><FONT POINT-SIZE="9">Save scans, cooldown check</FONT>>, fillcolor="#e9d9f5"];
+    "lib/server/db/supabase.ts" [label=<<B>supabase.ts</B><BR/><FONT POINT-SIZE="9">Admin client + qrCodeId()</FONT><BR/><FONT POINT-SIZE="8" COLOR="#8a2a2a">used by 9 files</FONT>>, fillcolor="#e9d9f5"];
+  }
+  subgraph cluster_ssvc { label="lib/server/services"; labeljust=l; fontsize=12; fontname="Helvetica-Bold"; style="rounded,filled"; color="#bbbbbb"; fillcolor="#e9d9f533";
+    "lib/server/services/rdap.ts" [label=<<B>rdap.ts</B><BR/><FONT POINT-SIZE="9">RDAP → DomainInfo</FONT>>, fillcolor="#e9d9f5"];
+    "lib/server/services/screenshots.ts" [label=<<B>screenshots.ts</B><BR/><FONT POINT-SIZE="9">Site-Shot capture, cache, storage</FONT>>, fillcolor="#e9d9f5"];
+    "lib/server/services/virus-total.ts" [label=<<B>virus-total.ts</B><BR/><FONT POINT-SIZE="9">VirusTotal client</FONT>>, fillcolor="#e9d9f5"];
+  }
+  subgraph cluster_shttp { label="lib/server"; labeljust=l; fontsize=12; fontname="Helvetica-Bold"; style="rounded,filled"; color="#bbbbbb"; fillcolor="#e9d9f533";
+    "lib/server/http.ts" [label=<<B>http.ts</B><BR/><FONT POINT-SIZE="9">fail(), id check, query params</FONT><BR/><FONT POINT-SIZE="8" COLOR="#8a2a2a">used by 8 files</FONT>>, fillcolor="#e9d9f5"];
+  }
+  subgraph cluster_types { label="types/"; labeljust=l; fontsize=12; fontname="Helvetica-Bold"; style="rounded,filled"; color="#bbbbbb"; fillcolor="#e6e8e433";
+    "types/api.ts" [label=<<B>api.ts</B><BR/><FONT POINT-SIZE="9">API response shapes</FONT><BR/><FONT POINT-SIZE="8" COLOR="#8a2a2a">used by 14 files</FONT>>, fillcolor="#e6e8e4"];
+    "types/domain.ts" [label=<<B>domain.ts</B><BR/><FONT POINT-SIZE="9">App concepts</FONT><BR/><FONT POINT-SIZE="8" COLOR="#8a2a2a">used by 28 files</FONT>>, fillcolor="#e6e8e4"];
+    "types/external/rdap.ts" [label=<<B>rdap.ts</B><BR/><FONT POINT-SIZE="9">Raw RDAP shapes</FONT><BR/><FONT POINT-SIZE="8" COLOR="#8a2a2a">used by 2 files</FONT>>, fillcolor="#e6e8e4"];
+    "types/external/vt.ts" [label=<<B>vt.ts</B><BR/><FONT POINT-SIZE="9">Raw VirusTotal shapes</FONT><BR/><FONT POINT-SIZE="8" COLOR="#8a2a2a">used by 6 files</FONT>>, fillcolor="#e6e8e4"];
+  }
+  "app/api/external/rdap/route.ts" -> "lib/server/services/rdap.ts";
+  "app/api/external/site-shot/route.ts" -> "lib/server/services/screenshots.ts";
+  "app/api/external/virus-total/route.ts" -> "lib/report/index.ts";
+  "app/api/external/virus-total/route.ts" -> "lib/server/db/scans.ts";
+  "app/api/external/virus-total/route.ts" -> "lib/server/services/virus-total.ts";
+  "app/api/qr-code/[id]/rescan/route.ts" -> "lib/report/index.ts";
+  "app/api/qr-code/[id]/rescan/route.ts" -> "lib/server/db/scans.ts";
+  "app/api/qr-code/[id]/rescan/route.ts" -> "lib/server/services/screenshots.ts";
+  "app/api/qr-code/[id]/rescan/route.ts" -> "lib/server/services/virus-total.ts";
+  "app/api/qr-code/[id]/route.ts" -> "lib/server/db/qr-codes.ts";
+  "app/api/qr-code/route.ts" -> "lib/server/db/qr-codes.ts";
+  "app/api/qr-code/stats/route.ts" -> "lib/server/db/qr-codes.ts";
+  "app/page.tsx" -> "components/home/ScanDemo.tsx";
+  "app/page.tsx" -> "components/home/badgeFor.ts";
+  "app/page.tsx" -> "components/layout/NavBar.tsx";
+  "app/page.tsx" -> "components/layout/WaveBackground.tsx";
+  "app/page.tsx" -> "lib/charts.ts";
+  "app/qr-code/[id]/page.tsx" -> "components/detail/ScanDetails.tsx";
+  "app/qr-code/[id]/page.tsx" -> "components/detail/Timeline.tsx";
+  "app/qr-code/[id]/page.tsx" -> "components/layout/PageShell.tsx";
+  "app/qr-code/[id]/page.tsx" -> "components/ui/VerdictBadge.tsx";
+  "app/qr-code/[id]/page.tsx" -> "lib/client/rescan.ts";
+  "app/qr-code/page.tsx" -> "components/layout/PageShell.tsx";
+  "app/qr-code/page.tsx" -> "components/library/ChipGroup.tsx";
+  "app/qr-code/page.tsx" -> "components/library/CodeCard.tsx";
+  "app/qr-code/page.tsx" -> "components/library/Pagination.tsx";
+  "app/upload/page.tsx" -> "components/layout/PageShell.tsx";
+  "app/upload/page.tsx" -> "components/upload/FileUpload.tsx";
+  "app/upload/page.tsx" -> "components/upload/ResultsDashboard.tsx";
+  "app/upload/page.tsx" -> "components/upload/StatusPanels.tsx";
+  "app/upload/page.tsx" -> "lib/client/api.ts";
+  "app/upload/page.tsx" -> "lib/client/decode-qr.ts";
+  "app/upload/page.tsx" -> "lib/report/index.ts";
+  "components/detail/Timeline.tsx" -> "components/detail/ScanDetails.tsx";
+  "components/detail/Timeline.tsx" -> "components/ui/VerdictBadge.tsx";
+  "components/home/ScanDemo.tsx" -> "lib/client/useInView.ts";
+  "components/layout/PageShell.tsx" -> "components/layout/NavBar.tsx";
+  "components/layout/PageShell.tsx" -> "components/layout/WaveBackground.tsx";
+  "components/library/CodeCard.tsx" -> "components/library/QrThumb.tsx";
+  "components/library/CodeCard.tsx" -> "components/ui/VerdictBadge.tsx";
+  "components/library/Pagination.tsx" -> "components/library/ChipGroup.tsx";
+  "components/upload/CopyButton.tsx" -> "lib/client/clipboard.ts";
+  "components/upload/ReportPanel.tsx" -> "components/upload/CopyButton.tsx";
+  "components/upload/ReportPanel.tsx" -> "lib/report/index.ts";
+  "components/upload/ResultsDashboard.tsx" -> "components/upload/EngineTable.tsx";
+  "components/upload/ResultsDashboard.tsx" -> "components/upload/ReportPanel.tsx";
+  "components/upload/ResultsDashboard.tsx" -> "components/upload/VerdictCard.tsx";
+  "components/upload/ResultsDashboard.tsx" -> "lib/report/index.ts";
+  "components/upload/VerdictCard.tsx" -> "components/upload/CopyButton.tsx";
+  "components/upload/VerdictCard.tsx" -> "components/upload/DonutChart.tsx";
+  "components/upload/VerdictCard.tsx" -> "lib/report/index.ts";
+  "lib/report/index.ts" -> "lib/report/text.ts";
+  "lib/report/index.ts" -> "lib/report/verdict.ts";
+  "lib/report/index.ts" -> "lib/report/view.ts";
+  "lib/report/view.ts" -> "lib/report/verdict.ts";
+  "lib/server/services/screenshots.ts" -> "lib/server/db/scans.ts";
+  "app/page.tsx" -> "app/api/qr-code/stats/route.ts" [style=dashed, color="#c0392b", fontcolor="#c0392b", label="fetch", fontsize=8];
+  "app/qr-code/page.tsx" -> "app/api/qr-code/route.ts" [style=dashed, color="#c0392b", fontcolor="#c0392b", label="fetch", fontsize=8];
+  "app/qr-code/[id]/page.tsx" -> "app/api/qr-code/[id]/route.ts" [style=dashed, color="#c0392b", fontcolor="#c0392b", label="fetch", fontsize=8];
+  "lib/client/api.ts" -> "app/api/external/virus-total/route.ts" [style=dashed, color="#c0392b", fontcolor="#c0392b", label="fetch", fontsize=8];
+  "lib/client/api.ts" -> "app/api/external/site-shot/route.ts" [style=dashed, color="#c0392b", fontcolor="#c0392b", label="fetch", fontsize=8];
+  "lib/client/api.ts" -> "app/api/external/rdap/route.ts" [style=dashed, color="#c0392b", fontcolor="#c0392b", label="fetch", fontsize=8];
+  "lib/client/rescan.ts" -> "app/api/qr-code/[id]/rescan/route.ts" [style=dashed, color="#c0392b", fontcolor="#c0392b", label="fetch", fontsize=8];
+}

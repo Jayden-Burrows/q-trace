@@ -1,8 +1,9 @@
 import Link from "next/link";
-import QrThumb from "@/components/QrThumb";
-import VerdictBadge from "@/components/VerdictBadge";
-import { formatDay } from "@/lib/time";
+
+import VerdictBadge from "@/components/ui/VerdictBadge";
+import { formatDay } from "@/lib/utils/time";
 import type { QrCodeCard } from "@/types/domain";
+import QrThumb from "./QrThumb";
 
 // Hostname only: the public API never returns the full URL.
 export default function CodeCard({ code }: { code: QrCodeCard }) {

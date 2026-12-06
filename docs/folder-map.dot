@@ -1,0 +1,71 @@
+digraph folders {
+  graph [rankdir=TB, fontname="Helvetica", nodesep=0.35, ranksep=0.75, splines=true, pad=0.3, newrank=true];
+  node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=11, margin="0.16,0.09", color="#555555", penwidth=0.9];
+  edge  [color="#7a7f7b", arrowsize=0.6];
+  subgraph cluster_g0 { label="Screens"; labeljust=l; fontname="Helvetica-Bold"; fontsize=12; style="rounded,dashed"; color="#aaaaaa";
+    pages [label=<<B>app/  (pages)</B><BR/><FONT POINT-SIZE="9">The four screens + root layout.<BR/>Only page-level state and wiring.</FONT>>, fillcolor="#fde8c8"];
+  }
+  subgraph cluster_g1 { label="Components"; labeljust=l; fontname="Helvetica-Bold"; fontsize=12; style="rounded,dashed"; color="#aaaaaa";
+    c_layout [label=<<B>components/layout</B><BR/><FONT POINT-SIZE="9">Page frame: nav, waves, shell</FONT>>, fillcolor="#d9e8fb"];
+    c_ui [label=<<B>components/ui</B><BR/><FONT POINT-SIZE="9">Shared pieces: badge, icons,<BR/>style strings</FONT>>, fillcolor="#d9e8fb"];
+    c_home [label=<<B>components/home</B><BR/><FONT POINT-SIZE="9">Home-page widgets</FONT>>, fillcolor="#d9e8fb"];
+    c_library [label=<<B>components/library</B><BR/><FONT POINT-SIZE="9">Library grid: filters, cards,<BR/>pagination, QR thumbnail</FONT>>, fillcolor="#d9e8fb"];
+    c_detail [label=<<B>components/detail</B><BR/><FONT POINT-SIZE="9">Single-code page: scan details,<BR/>timeline</FONT>>, fillcolor="#d9e8fb"];
+    c_upload [label=<<B>components/upload</B><BR/><FONT POINT-SIZE="9">Upload page: dropzone,<BR/>results dashboard and parts</FONT>>, fillcolor="#d9e8fb"];
+  }
+  subgraph cluster_g2 { label="Browser + shared logic"; labeljust=l; fontname="Helvetica-Bold"; fontsize=12; style="rounded,dashed"; color="#aaaaaa";
+    l_client [label=<<B>lib/client</B><BR/><FONT POINT-SIZE="9">Browser-only logic: API calls,<BR/>QR decoding, rescan polling, hooks</FONT>>, fillcolor="#d8f2d0"];
+    l_utils [label=<<B>lib/utils</B><BR/><FONT POINT-SIZE="9">Pure helpers: URLs, time.<BR/>Used by most folders.</FONT>>, fillcolor="#eef7c9"];
+    l_report [label=<<B>lib/report</B><BR/><FONT POINT-SIZE="9">VirusTotal report → verdict,<BR/>view model and report text</FONT>>, fillcolor="#eef7c9"];
+    l_charts [label=<<B>lib/charts.ts</B><BR/><FONT POINT-SIZE="9">Chart.js setup and data</FONT>>, fillcolor="#eef7c9"];
+    l_domain [label=<<B>lib/domain.ts</B><BR/><FONT POINT-SIZE="9">Shared constants and rules.<BR/>Used by most folders.</FONT>>, fillcolor="#eef7c9"];
+  }
+  subgraph cluster_g3 { label="Server (API routes and what they use)"; labeljust=l; fontname="Helvetica-Bold"; fontsize=12; style="rounded,dashed"; color="#aaaaaa";
+    api_qr [label=<<B>app/api/qr-code/</B><BR/><FONT POINT-SIZE="9">Public JSON API for the library:<BR/>list, stats, one code, rescan.</FONT>>, fillcolor="#e9d9f5"];
+    api_ext [label=<<B>app/api/external/</B><BR/><FONT POINT-SIZE="9">Routes that call VirusTotal,<BR/>Site-Shot and RDAP for the browser.</FONT>>, fillcolor="#e9d9f5"];
+    s_http [label=<<B>lib/server/http.ts</B><BR/><FONT POINT-SIZE="9">Route helpers: errors,<BR/>param parsing</FONT>>, fillcolor="#e9d9f5"];
+    s_db [label=<<B>lib/server/db</B><BR/><FONT POINT-SIZE="9">Supabase access: client, codes,<BR/>scans, cooldown</FONT>>, fillcolor="#e9d9f5"];
+    s_services [label=<<B>lib/server/services</B><BR/><FONT POINT-SIZE="9">Third-party clients: VirusTotal,<BR/>Site-Shot, RDAP mapping</FONT>>, fillcolor="#e9d9f5"];
+  }
+    t_types [label=<<B>types/ (domain, api)</B><BR/><FONT POINT-SIZE="9">What the app's data looks like.<BR/>Imported by almost every folder.</FONT>>, fillcolor="#e6e8e4"];
+    t_ext [label=<<B>types/external</B><BR/><FONT POINT-SIZE="9">Raw VirusTotal and RDAP shapes</FONT>>, fillcolor="#e6e8e4"];
+  supabase [label=<<B>Supabase</B><BR/><FONT POINT-SIZE="9">Postgres tables + screenshot storage</FONT>>, shape=cylinder, fillcolor="#c9f25a"];
+  vt [label=<<B>VirusTotal</B><BR/><FONT POINT-SIZE="9">security engines</FONT>>, shape=ellipse, fillcolor="#ffd9de"];
+  ss [label=<<B>Site-Shot</B><BR/><FONT POINT-SIZE="9">page screenshots</FONT>>, shape=ellipse, fillcolor="#ffd9de"];
+  rdap [label=<<B>RDAP registries</B><BR/><FONT POINT-SIZE="9">domain registration</FONT>>, shape=ellipse, fillcolor="#ffd9de"];
+  api_ext -> l_report;
+  api_ext -> s_db;
+  api_ext -> s_http;
+  api_ext -> s_services;
+  api_qr -> l_report;
+  api_qr -> s_db;
+  api_qr -> s_http;
+  api_qr -> s_services;
+  c_detail -> c_ui;
+  c_home -> l_client;
+  c_library -> c_ui;
+  c_upload -> c_ui;
+  c_upload -> l_client;
+  c_upload -> l_report;
+  pages -> c_detail;
+  pages -> c_home;
+  pages -> c_layout;
+  pages -> c_library;
+  pages -> c_ui;
+  pages -> c_upload;
+  pages -> l_charts;
+  pages -> l_client;
+  pages -> l_report;
+  s_services -> s_db;
+  s_services -> s_http;
+  pages -> api_qr [style=dashed, color="#c0392b", label=" fetch", fontcolor="#c0392b", fontsize=9];
+  l_client -> api_ext [style=dashed, color="#c0392b", label=" fetch", fontcolor="#c0392b", fontsize=9];
+  l_client -> api_qr [style=dashed, color="#c0392b", label=" fetch (rescan)", fontcolor="#c0392b", fontsize=9];
+  s_db -> supabase [style=dashed, color="#2e7d32"];
+  s_services -> vt [style=dashed, color="#2e7d32"];
+  s_services -> ss [style=dashed, color="#2e7d32"];
+  api_ext -> rdap [style=dashed, color="#2e7d32", label=" fetch", fontcolor="#2e7d32", fontsize=9];
+  api_ext -> supabase [style=dashed, color="#2e7d32"];
+  api_qr -> supabase [style=dashed, color="#2e7d32"];
+  { rank=sink; t_types; t_ext; }
+}

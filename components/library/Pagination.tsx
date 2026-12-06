@@ -24,7 +24,12 @@ export default function Pagination({
   if (totalPages <= 1) return null;
   return (
     <nav aria-label="Pagination" className="mt-8 flex flex-wrap items-center justify-center gap-2">
-      <button type="button" disabled={page <= 1} onClick={() => onPageChange(page - 1)} className={chipClass(false)}>
+      <button
+        type="button"
+        disabled={page <= 1}
+        onClick={() => onPageChange(page - 1)}
+        className={chipClass(false)}
+      >
         Prev
       </button>
       {pageItems(page, totalPages).map((item) =>

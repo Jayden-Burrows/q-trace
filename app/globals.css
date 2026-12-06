@@ -89,7 +89,6 @@
   }
 
   @keyframes scan-pop {
-
     0%,
     35% {
       opacity: 0;
@@ -133,7 +132,6 @@
 }
 
 @layer components {
-
   /* WaveBackground colours follow data-verdict */
   .wave-bg {
     --wave-a: var(--wave-idle-a);
