@@ -17,7 +17,7 @@ export type ScanSummary = Omit<Report, "id" | "qrCodeId" | "createdAt" | "finalU
 
 export type CodeDetailResponse = {
     qrCode: QrCodeCard & {registrableDomain: string | null; firstSeenAt: string};
-    scan: ScanSummary;
+    scans: ScanSummary[];
     screenshot: { url: string; capturedAt: string } | null;
 };
 

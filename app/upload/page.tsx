@@ -8,10 +8,11 @@ import jsQR from "jsqr";
 import type { VtUrlReport } from "@/types/vt";
 import type { DomainResponse, ScreenshotResponse } from "@/types/api";
 import type { DomainInfo } from "@/types/domain";
-import AmbientBlob from "@/components/bg/WaveBackground";
+import PageShell from "@/components/PageShell";
 import { getVerdict } from "@/lib/report";
-import NavBar from "@/components/NavBar";
-import WaveBackground from "@/components/bg/WaveBackground";
+
+// Phone photos can be 12+ megapixels. Scanning a smaller copy is much faster.
+const MAX_DECODE_SIZE = 2000;
 
 export default function Home() {
   const [virusTotalData, setVirusTotalData] = useState<VtUrlReport | null>(null);
@@ -33,10 +34,11 @@ export default function Home() {
       let img = new Image();
 
       img.onload = () => {
+        let scale = Math.min(1, MAX_DECODE_SIZE / Math.max(img.naturalWidth, img.naturalHeight));
         let canvas = document.createElement('canvas');
-        canvas.width = img.naturalWidth;
-        canvas.height = img.naturalHeight;
-        let ctx = canvas.getContext("2d");
+        canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+        let ctx = canvas.getContext("2d", { willReadFrequently: true });
 
         if (!ctx) {
           URL.revokeObjectURL(objectURL);
@@ -44,7 +46,7 @@ export default function Home() {
           return;
         }
 
-        ctx.drawImage(img, 0, 0);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
         let { data, width, height } = ctx.getImageData(0, 0, canvas.width, canvas.height);
         URL.revokeObjectURL(objectURL);
 
@@ -220,43 +222,29 @@ export default function Home() {
   }
 
   return (
-    <>
-      <WaveBackground verdict={verdict}/>
-      <NavBar />
-      <main className="mx-auto w-full max-w-[1400px] px-5 pb-20 pt-10 sm:px-8 lg:px-11 lg:pt-16">
-        <div className="grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
-          <section aria-labelledby="page-title" className="lg:sticky lg:top-10 lg:self-start">
-            <h1
-              id="page-title"
-              className="mt-5 font-serif text-[clamp(2.75rem,8vw,5.25rem)] font-extrabold leading-[0.92] tracking-[-0.04em]"
-            >
-              Upload
-            </h1>
-            <p className="mt-6 max-w-md text-base leading-relaxed text-muted">
-              Upload a QR image to see where it leads before you scan it. The code is decoded in your
-              browser. Only the link is sent out: to VirusTotal&apos;s security engines, to Site-Shot for a
-              screenshot of the page, and its domain to a public RDAP registry lookup.
-            </p>
+    <PageShell verdict={verdict}>
+      <h1 className="mb-3 mt-6 font-serif text-4xl sm:text-6xl">Upload</h1>
+      <p className="mb-6 max-w-2xl text-muted">
+        Upload a QR image or take a photo to see where it leads before you scan it. The code is
+        decoded in your browser. Only the link is sent out: to VirusTotal&apos;s security engines, to
+        Site-Shot for a screenshot of the page, and its domain to a public RDAP registry lookup.
+      </p>
 
-            <div className="mt-8">
-              <SingleFileDropzone key={resetKey} onFileSelect={handleFile} disabled={loading} />
-            </div>
-          </section>
+      <div className="grid items-start gap-5 lg:grid-cols-[1fr_1.2fr]">
+        <SingleFileDropzone key={resetKey} onFileSelect={handleFile} disabled={loading} />
 
-          <section aria-label="Results" aria-live="polite" aria-busy={loading} className="min-w-0">
-            {loading ? (
-              <ResultsSkeleton />
-            ) : error ? (
-              <ErrorPanel message={error} />
-            ) : virusTotalData ? (
-              <ResultsDashboard report={virusTotalData} fileName={fileName} screenshot={screenshot} screenshotPending={screenshotPending} rdapInfo={domainInfo} onClear={handleClear} />
-            ) : (
-              <EmptyState />
-            )}
-          </section>
-        </div>
-      </main>
-    </>
+        <section aria-label="Results" aria-live="polite" aria-busy={loading} className="min-w-0">
+          {loading ? (
+            <ResultsSkeleton />
+          ) : error ? (
+            <ErrorPanel message={error} />
+          ) : virusTotalData ? (
+            <ResultsDashboard report={virusTotalData} fileName={fileName} screenshot={screenshot} screenshotPending={screenshotPending} rdapInfo={domainInfo} onClear={handleClear} />
+          ) : (
+            <EmptyState />
+          )}
+        </section>
+      </div>
+    </PageShell>
   );
-
 }

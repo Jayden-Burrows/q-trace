@@ -27,6 +27,9 @@ type ScanRow = {
     final_url: string;
 }
 
+// How many scans to return for the timeline, newest first.
+const MAX_SCANS = 30;
+
 type ShotRow = {
     storage_path: string;
     captured_at: string;
@@ -41,9 +44,10 @@ function hostNameOf(url: string): string | null {
 }
 
 //   GET /api/qr-code/[id]
-//        One QR code with its latest scan and latest screenshot. [id] is the sha-256
-//        id from the table. The full URL and final URL are never returned: the response
-//        carries the hostname and, when the link ended on a different host (redirectdTo).
+//        One QR code with its scans (newest first, scans[0] is the latest) and its latest
+//        screenshot. [id] is the sha-256 id from the table. The full URL and final URL are
+//        never returned: the response carries the hostname and, when the link ended on a
+//        different host, that host as redirectedTo.
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
     let { id } = await params;
     if (!ID_PATTERN.test(id)) return fail(404, "not_found", "Not found.");
@@ -63,8 +67,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
             .select("vt_analysis_at, verdict, threat_type, malicious, suspicious, harmless, undetected, timeout, flagged_engines, page_title, page_description, final_url")
             .eq("qr_code_id", id)
             .order("vt_analysis_at", { ascending: false })
-            .limit(1)
-            .maybeSingle<ScanRow>(),
+            .limit(MAX_SCANS)
+            .overrideTypes<ScanRow[]>(),
 
         supabase
             .from("screenshots")
@@ -82,30 +86,33 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
             return fail(502, "upstream_error", "Could not load this QR code.");
         }
     }
-    if (!summary.data || !scan.data) return fail(404, "not_found", "Not found.");
+    // scan.data is an array now, so "no scans" is an empty array, not null.
+    if (!summary.data || !scan.data || scan.data.length === 0) return fail(404, "not_found", "Not found.");
 
     let s = summary.data;
     let sc = scan.data;
-    let finalHost = hostNameOf(sc.final_url);
 
     return NextResponse.json<CodeDetailResponse>({
         qrCode: { ...toQrCodeCard(s), registrableDomain: s.registrable_domain, firstSeenAt: s.first_seen_at },
-        scan: {
-            vtAnalysisAt: sc.vt_analysis_at,
-            verdict: sc.verdict,
-            threatType: sc.threat_type,
+        scans: sc.map(scanRow => {
+            let finalHost = hostNameOf(scanRow.final_url);
+            return {
+            vtAnalysisAt: scanRow.vt_analysis_at,
+            verdict: scanRow.verdict,
+            threatType: scanRow.threat_type,
             stats: {
-                malicious: sc.malicious,
-                suspicious: sc.suspicious,
-                harmless: sc.harmless,
-                undetected: sc.undetected,
-                timeout: sc.timeout,
+                malicious: scanRow.malicious,
+                suspicious: scanRow.suspicious,
+                harmless: scanRow.harmless,
+                undetected: scanRow.undetected,
+                timeout: scanRow.timeout,
             },
-            flaggedEngines: sc.flagged_engines,
-            pageTitle: sc.page_title,
-            pageDescription: sc.page_description,
+            flaggedEngines: scanRow.flagged_engines,
+            pageTitle: scanRow.page_title,
+            pageDescription: scanRow.page_description,
             redirectedTo: finalHost && finalHost !== s.hostname ? finalHost : null,
-        },
+            };
+        }),
         screenshot: shot.data
             ? { url: screenshotPublicUrl(supabase, shot.data.storage_path), capturedAt: shot.data.captured_at }
             : null,

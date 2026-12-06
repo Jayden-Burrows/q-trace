@@ -1,10 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ReportView } from "@/lib/report";
+import { RESCAN_COOLDOWN_SECONDS } from "@/lib/rescan";
 import { qrCodeId } from "@/lib/server/supabase";
 import { parseHttpUrl, registrableDomainOf } from "@/lib/url";
-
-// A url VirusTotal analyzed less than this long ago can't be rescanned yet.
-export const RESCAN_COOLDOWN_SECONDS = 10 * 60;
 
 // qr_codes is the parent of scans and screenshots, so ensure a qr code's row exists first
 // Returns the QR code's row id 
@@ -53,11 +51,11 @@ export async function saveScan(supabase: SupabaseClient, view: ReportView): Prom
 
 // Get the number of seconds until this URL may be rescanned
 // Returns 0 when it can be rescanned now (or was never scanned)
-export async function rescanCooldownRemaining(supabase: SupabaseClient, url: URL): Promise<number> {
+export async function rescanCooldownRemaining(supabase: SupabaseClient, qrCodeId: string): Promise<number> {
     const { data, error } = await supabase
         .from("scans")
         .select("vt_analysis_at")
-        .eq("qr_code_id", qrCodeId(url.href))
+        .eq("qr_code_id", qrCodeId)
         .order("vt_analysis_at", { ascending: false })
         .limit(1)
         .maybeSingle<{ vt_analysis_at: string }>();

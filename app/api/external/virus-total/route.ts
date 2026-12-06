@@ -8,56 +8,29 @@
 //
 // A rescan is refused with 429 while the last analysis of the same URL is
 // newer than RESCAN_COOLDOWN_SECONDS.
-
+//
 import { NextResponse, type NextRequest } from "next/server";
 import { toReportView } from "@/lib/report";
 import { fail } from "@/lib/server/http";
 import { rescanCooldownRemaining, saveScan } from "@/lib/server/scans";
-import { getAdminClient } from "@/lib/server/supabase";
+import { getAdminClient, qrCodeId } from "@/lib/server/supabase";
+import {
+    ANALYSIS_ID,
+    checkAnalysis,
+    guarded,
+    pending,
+    startAnalysis,
+    toVtId,
+    upstreamFail,
+    vtFetch,
+} from "@/lib/server/virus-total";
 import { parseHttpUrl } from "@/lib/url";
-import type { VtAnalysis, VtScanResponse, VtUrlReport } from "@/types/vt";
-
-const VT_BASE = "https://www.virustotal.com/api/v3";
-const TIMEOUT_MS = 10_000;
+import type { VtUrlReport } from "@/types/vt";
 
 // A stored VT report older than this is treated as stale and re-analyzed.
 const MAX_REPORT_AGE_SECONDS = 24 * 60 * 60; // 24 hours
 
-// Represents how long the client should wait between polls.
-const POLL_AFTER_SECONDS = 30;
-const DEFAULT_RETRY_AFTER_SECONDS = 60;
-
-// allow a little flexibility when checking that the URL report reflects the finished analysis.
-const FRESHNESS_SLACK_SECONDS = 300;
-
-const ANALYSIS_ID = /^u-[0-9a-f]{64}-[0-9a-f]+$/i;
-
 const supabase = getAdminClient();
-
-// ---------- small helpers ----------
-
-// Maps a non-OK VT response to a message. 404 is not handled in this
-// function since it means something different for each API call.
-function upstreamFail(res: Response) {
-    if (res.status === 429) {
-        let retryAfter = Number(res.headers.get("retry-after"));
-        return fail(
-            429,
-            "rate_limited",
-            "Rate limit reached. Try again shortly.",
-            Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : DEFAULT_RETRY_AFTER_SECONDS,
-        );
-    }
-    console.error("VirusTotal returned", res.status);
-    return fail(502, "upstream_error", "VirusTotal request failed.");
-}
-
-function pending(analysisId: string) {
-    return NextResponse.json(
-        { status: "pending", analysisId, pollAfterSeconds: POLL_AFTER_SECONDS },
-        { status: 202 },
-    );
-}
 
 async function completed(report: VtUrlReport) {
     if (supabase) {
@@ -77,80 +50,6 @@ function parseUrl(raw: unknown): URL | NextResponse {
     if (!url) return fail(400, "invalid_url", "Missing or invalid url.");
     return url;
 }
-
-// VT url identifier: base64url of the URL with no padding
-function toVtId(href: string) {
-    return Buffer.from(href).toString("base64url");
-}
-
-function vtFetch(
-    path: string,
-    apiKey: string,
-    init: { method?: string; body?: URLSearchParams; headers?: Record<string, string> } = {},
-) {
-    return fetch(`${VT_BASE}${path}`, {
-        method: init.method ?? "GET",
-        body: init.body,
-        headers: { accept: "application/json", "x-apikey": apiKey, ...init.headers },
-        cache: "no-store",
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
-}
-
-// A shared function for running a fetch with the API key and returning JSON
-// error messages for network failures and timeouts
-async function guarded(run: (apiKey: string) => Promise<NextResponse>) {
-    const apiKey = process.env.VIRUS_TOTAL_API_KEY;
-    if (!apiKey) return fail(500, "upstream_error", "Server is missing its API key.");
-
-    try {
-        return await run(apiKey);
-    } catch (e) {
-        if (e instanceof DOMException && e.name === "TimeoutError") {
-            return fail(504, "timeout", "VirusTotal took too long to respond.");
-        }
-        console.error("VirusTotal request failed", e);
-        return fail(502, "upstream_error", "Could not reach VirusTotal.");
-    }
-}
-
-// ---------- VT calls ----------
-
-async function readAnalysisId(res: Response): Promise<string | NextResponse> {
-    let json = (await res.json().catch(() => null)) as VtScanResponse | null;
-    let id = json?.data?.id;
-    if (!id || !ANALYSIS_ID.test(id)) {
-        return fail(502, "upstream_error", "VirusTotal returned an unexpected response.");
-    }
-    return id;
-}
-
-// 1) If rescan is true, requests a rescan of the url and returns its 
-//      analysis id. 
-// 2) If rescan is false (or the rescan fails), requests the analysis for this 
-//      url. 
-async function startAnalysis(
-    href: string,
-    urlId: string,
-    apiKey: string,
-    rescan: boolean,
-): Promise<string | NextResponse> {
-    if (rescan) {
-        const res = await vtFetch(`/urls/${urlId}/analyse`, apiKey, { method: "POST" });
-        if (res.ok) return readAnalysisId(res);
-        if (res.status !== 404) return upstreamFail(res);
-    }
-
-    const res = await vtFetch("/urls", apiKey, {
-        method: "POST",
-        headers: { "content-type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({ url: href }),
-    });
-    if (!res.ok) return upstreamFail(res);
-    return readAnalysisId(res);
-}
-
-// ---------- handlers ----------
 
 //   POST /api/external/virus-total   { url, rescan? }
 //        - rescan false/omitted: look up VirusTotal's stored report. If it is
@@ -185,10 +84,11 @@ export async function POST(req: NextRequest) {
         }
 
         if (rescan && supabase) {
-            let waitSeconds = await rescanCooldownRemaining(supabase, url).catch((e) => {
+            // The cooldown is looked up by the qr_codes id (sha-256 of the URL), not by VT's url id.
+            let waitSeconds = await rescanCooldownRemaining(supabase, qrCodeId(href)).catch((e) => {
                 // if there's an issue checking the cooldown with the database, then just
                 // allow the scan
-                console.error("Could not check the rescan cooldown", e); 
+                console.error("Could not check the rescan cooldown", e);
                 return 0;
             });
             if (waitSeconds > 0) {
@@ -213,30 +113,9 @@ export async function GET(req: NextRequest) {
             return fail(400, "invalid_request", "Missing or invalid analysisId.");
         }
 
-        // 1) Is the analysis finished?
-        const res = await vtFetch(`/analyses/${analysisId}`, apiKey);
-        if (res.status === 404) return fail(404, "not_found", "That analysis does not exist.");
-        if (!res.ok) return upstreamFail(res);
-
-        const analysis = (await res.json()) as VtAnalysis;
-        if (analysis.data.attributes.status !== "completed") return pending(analysisId);
-
-        // 2) Finished: fetch the normal URL report so the client always gets one
-        //    shape. The analysis response names the URL's id for us.
-        const urlId = analysis.meta?.url_info?.id;
-        if (!urlId) return fail(502, "upstream_error", "VirusTotal returned an unexpected response.");
-
-        const reportRes = await vtFetch(`/urls/${urlId}`, apiKey);
-        if (!reportRes.ok) return upstreamFail(reportRes);
-        const report = (await reportRes.json()) as VtUrlReport;
-
-        // The URL object can lag behind a just-finished analysis. Don't hand back
-        // the previous scan as if it were the new one.
-        const analysisDate = analysis.data.attributes.date;
-        if (report.data.attributes.last_analysis_date < analysisDate - FRESHNESS_SLACK_SECONDS) {
-            return pending(analysisId);
-        }
-
-        return completed(report);
+        const result = await checkAnalysis(analysisId, apiKey);
+        if (result instanceof NextResponse) return result;
+        if (result.state === "pending") return pending(analysisId);
+        return completed(result.report);
     });
 }

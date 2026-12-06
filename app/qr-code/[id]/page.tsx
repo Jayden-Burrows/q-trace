@@ -3,20 +3,33 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { Suspense, useEffect, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { PANEL } from "@/components/detail/panel";
+import ScanDetails from "@/components/detail/ScanDetails";
+import Timeline from "@/components/detail/Timeline";
 import PageShell from "@/components/PageShell";
 import VerdictBadge from "@/components/VerdictBadge";
-import type { CodeDetailResponse } from "@/types/api";
+import { RESCAN_COOLDOWN_SECONDS, RescanError, runRescan } from "@/lib/rescan";
+import type { CodeDetailResponse, ScanSummary } from "@/types/api";
 import type { Verdict } from "@/types/domain";
-
-const PANEL = "rounded-3xl border border-line bg-surface p-6 sm:p-7";
-const ENGINES_SHOWN = 5;
 
 type LoadState =
     | { kind: "loading" }
     | { kind: "ready"; data: CodeDetailResponse }
     | { kind: "not-found" }
     | { kind: "error" };
+
+type RescanState =
+    | { kind: "idle" }
+    | { kind: "working"; waiting: boolean } // waiting: VirusTotal accepted it and we are polling
+    | { kind: "error"; message: string };
+
+async function fetchDetail(id: string, signal: AbortSignal): Promise<LoadState> {
+    const res = await fetch(`/api/qr-code/${id}`, { signal });
+    if (res.status === 404) return { kind: "not-found" };
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return { kind: "ready", data: (await res.json()) as CodeDetailResponse };
+}
 
 function formatDay(iso: string) {
     return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
@@ -106,126 +119,135 @@ function ScreenshotPanel({ hostname, screenshot }: { hostname: string; screensho
     );
 }
 
-function Row({ label, children }: { label: string; children: ReactNode }) {
+function ScanPanel({ scan }: { scan: ScanSummary }) {
     return (
-        <div className="flex items-start justify-between gap-4 border-t border-line py-3">
-            <span className="shrink-0 text-muted">{label}</span>
-            <span className="min-w-0 break-words text-right">{children}</span>
-        </div>
+        <article className={PANEL}>
+            <h2 className="mb-4 font-serif text-2xl">Latest scan</h2>
+            <ScanDetails scan={scan} />
+        </article>
     );
 }
 
-function ScanPanel({ scan }: { scan: CodeDetailResponse["scan"] }) {
-    const [showAll, setShowAll] = useState(false);
-    const engines = showAll ? scan.flaggedEngines : scan.flaggedEngines.slice(0, ENGINES_SHOWN);
-    const hidden = scan.flaggedEngines.length - ENGINES_SHOWN;
+function RescanControl({
+    state,
+    coolingDownUntil,
+    onRescan,
+}: {
+    state: RescanState;
+    coolingDownUntil: number | null; // null when a rescan is allowed
+    onRescan: () => void;
+}) {
+    const working = state.kind === "working";
 
-    const counts: [string, number][] = [
-        ["Malicious", scan.stats.malicious],
-        ["Suspicious", scan.stats.suspicious],
-        ["Harmless", scan.stats.harmless],
-        ["Undetected", scan.stats.undetected],
-    ];
+    let message: ReactNode = null;
+    if (state.kind === "working") {
+        message = state.waiting ? "Waiting for VirusTotal. This usually takes under a minute." : "Starting the scan…";
+    } else if (state.kind === "error") {
+        message = <span className="font-bold text-alarm-ink">{state.message}</span>;
+    } else if (coolingDownUntil !== null) {
+        const time = new Date(coolingDownUntil).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+        message = `Scanned recently. You can rescan after ${time}.`;
+    }
 
     return (
-        <article className={PANEL}>
-            <h2 className="font-serif text-2xl">Latest scan</h2>
-
-            <dl className="mt-4 grid grid-cols-2 gap-5 sm:grid-cols-4">
-                {counts.map(([label, value]) => (
-                    <div key={label} className="flex flex-col-reverse">
-                        <dt className="text-muted">{label}</dt>
-                        <dd className="font-serif text-4xl">{value}</dd>
-                    </div>
-                ))}
-            </dl>
-            {scan.stats.timeout > 0 && (
-                <p className="mt-3 text-sm text-muted">{scan.stats.timeout} engines timed out.</p>
-            )}
-
-            <h2 className="mb-1 mt-7 font-serif text-2xl">Flagged by</h2>
-            {scan.flaggedEngines.length === 0 ? (
-                <p className="border-t border-line py-3 text-muted">No engine flagged this link.</p>
-            ) : (
-                <ul>
-                    {engines.map((engine) => (
-                        <li key={engine.name} className="flex items-center justify-between gap-4 border-t border-line py-3">
-                            <span className="font-bold">{engine.name}</span>
-                            <span className="text-muted">{engine.result || engine.category}</span>
-                        </li>
-                    ))}
-                </ul>
-            )}
-            {hidden > 0 && (
-                <button
-                    type="button"
-                    onClick={() => setShowAll((v) => !v)}
-                    aria-expanded={showAll}
-                    className="w-full border-t border-line py-3 text-left text-muted underline-offset-4 hover:underline"
-                >
-                    {showAll ? "Show fewer engines" : `and ${hidden} more engine${hidden === 1 ? "" : "s"}`}
-                </button>
-            )}
-
-            {scan.redirectedTo && <Row label="Redirects to">{scan.redirectedTo}</Row>}
-            {/* Title and description come from the scanned page, so they are untrusted: plain text only. */}
-            <Row label="Page title (untrusted)">{scan.pageTitle ?? "none captured"}</Row>
-            {scan.pageDescription && (
-                <Row label="Description (untrusted)">
-                    <span className="line-clamp-3">{scan.pageDescription}</span>
-                </Row>
-            )}
-        </article>
+        <div className="flex flex-col items-start gap-2 sm:items-end">
+            <button
+                type="button"
+                onClick={onRescan}
+                disabled={working || coolingDownUntil !== null}
+                aria-busy={working}
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-ink px-6 font-bold text-lime transition-opacity disabled:cursor-not-allowed disabled:opacity-50"
+            >
+                {working && (
+                    <span
+                        aria-hidden="true"
+                        className="size-4 rounded-full border-2 border-lime/30 border-t-lime motion-safe:animate-spin"
+                    />
+                )}
+                {working ? "Rescanning…" : "Rescan"}
+            </button>
+            <p role="status" className="min-h-5 max-w-xs text-sm text-muted sm:text-right">
+                {message}
+            </p>
+        </div>
     );
 }
 
 function CodeDetail({ id }: { id: string }) {
     const [state, setState] = useState<LoadState>({ kind: "loading" });
+    const [rescanState, setRescanState] = useState<RescanState>({ kind: "idle" });
+    const [expiredFor, setExpiredFor] = useState<number | null>(null);
+    const rescanAbort = useRef<AbortController | null>(null);
 
     useEffect(() => {
         const controller = new AbortController();
-        fetch(`/api/qr-code/${id}`, { signal: controller.signal })
-            .then(async (res) => {
-                if (res.status === 404) return setState({ kind: "not-found" });
-                if (!res.ok) throw new Error(`HTTP ${res.status}`);
-                setState({ kind: "ready", data: (await res.json()) as CodeDetailResponse });
-            })
+        fetchDetail(id, controller.signal)
+            .then(setState)
             .catch((e) => {
                 if (e.name !== "AbortError") setState({ kind: "error" });
             });
         return () => controller.abort();
     }, [id]);
 
-    function rescan() {
-        // TODO: the VirusTotal route doesn't accept sha256 ids yet. See "Rescan" in the handoff:
-        // POST /api/qr-code/[id]/rescan, reading qr_codes.url on the server.
+    // Stop polling if the person leaves the page.
+    useEffect(() => () => rescanAbort.current?.abort(), []);
+
+    // The server refuses a rescan for a while after a scan. Mirror that here so the button
+    // is disabled instead of failing. cooldownEnd comes from the data, and a timer marks
+    // that moment as passed.
+    const latest = state.kind === "ready" ? state.data.scans[0] : null;
+    const cooldownEnd = latest ? Date.parse(latest.vtAnalysisAt) + RESCAN_COOLDOWN_SECONDS * 1000 : null;
+    useEffect(() => {
+        if (cooldownEnd === null) return;
+        const timer = setTimeout(() => setExpiredFor(cooldownEnd), Math.max(0, cooldownEnd - Date.now()));
+        return () => clearTimeout(timer);
+    }, [cooldownEnd]);
+    const coolingDownUntil = cooldownEnd !== null && expiredFor !== cooldownEnd ? cooldownEnd : null;
+
+    async function rescan() {
+        rescanAbort.current?.abort();
+        const controller = new AbortController();
+        rescanAbort.current = controller;
+        setRescanState({ kind: "working", waiting: false });
+
+        try {
+            await runRescan(id, controller.signal, () => setRescanState({ kind: "working", waiting: true }));
+        } catch (e) {
+            if (controller.signal.aborted) return;
+            const message = e instanceof RescanError ? e.message : "The rescan failed. Try again in a moment.";
+            setRescanState({ kind: "error", message });
+            return;
+        }
+
+        try {
+            const next = await fetchDetail(id, controller.signal);
+            if (next.kind === "ready") setState(next);
+            setRescanState({ kind: "idle" });
+        } catch {
+            if (controller.signal.aborted) return;
+            setRescanState({ kind: "error", message: "The new scan finished, but the page couldn't reload. Refresh to see it." });
+        }
     }
 
     if (state.kind === "ready") {
-        const { qrCode, scan, screenshot } = state.data;
+        const { qrCode, scans, screenshot } = state.data;
+        const newest = scans[0];
         return (
-            <Shell verdict={scan.verdict}>
-                <header className="mb-6 mt-3 flex flex-wrap items-center justify-between gap-4">
+            <Shell verdict={newest.verdict}>
+                <header className="mb-6 mt-3 flex flex-wrap items-start justify-between gap-4">
                     <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
                         <h1 className="min-w-0 break-words font-serif text-4xl sm:text-6xl">{qrCode.hostname}</h1>
-                        <VerdictBadge verdict={scan.verdict} threatType={scan.threatType} />
+                        <VerdictBadge verdict={newest.verdict} threatType={newest.threatType} />
                     </div>
-                    {/* Disabled until the rescan route exists. */}
-                    <button
-                        type="button"
-                        disabled
-                        onClick={rescan}
-                        title="Rescanning isn't available yet"
-                        className="min-h-[44px] rounded-full bg-ink px-6 font-bold text-lime disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                        Rescan
-                    </button>
+                    <RescanControl state={rescanState} coolingDownUntil={coolingDownUntil} onRescan={rescan} />
                 </header>
 
                 <div className="grid items-start gap-5 lg:grid-cols-2">
                     <ScreenshotPanel hostname={qrCode.hostname} screenshot={screenshot} />
-                    <ScanPanel scan={scan} />
+                    <ScanPanel scan={newest} />
                 </div>
+
+                <Timeline scans={scans} />
             </Shell>
         );
     }
