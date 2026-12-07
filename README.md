@@ -1,36 +1,45 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Q-trace
 
-## Getting Started
+Upload a photo of a QR code and see where it leads (and what security engines think) before you open it.
+Every scan is stored in a public library with a screenshot and a history you can rescan.
 
-First, run the development server:
+**Stack:** Next.js (App Router, Cache Components) · React · Tailwind CSS v4 · Supabase · VirusTotal ·
+Site-Shot · RDAP
+
+## Run it
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Environment variables (`.env.local`):
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Variable | Used for |
+|---|---|
+| `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | database + screenshot storage |
+| `VIRUS_TOTAL_API_KEY` | link analysis |
+| `SITE_SHOT_API_KEY` | page screenshots |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+The database schema is in `supabase/schema.sql`.
 
-## Learn More
+`npm install` also copies `zxing_reader.wasm` into `public/` (see `scripts/copy-wasm.mjs`). It is the
+fallback QR decoder for hard photos and is only downloaded by the browser when the quick decoders fail.
+The file is generated, so it can be git-ignored; a build runs `npm install`, which recreates it.
 
-To learn more about Next.js, take a look at the following resources:
+## Where things are
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```
+app/            routes: pages and the JSON API
+components/     UI, grouped by page (layout and ui are shared)
+lib/            client/ (browser), utils/ + report/ (shared), server/ (db, services)
+types/          domain, api, and raw third-party shapes
+docs/           architecture diagrams and a description of every file
+supabase/       database schema
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the folder map, the file map and the main flows.
 
-## Deploy on Vercel
+## Code style
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Formatting is Prettier (`.prettierrc.json`): `npx prettier --write .`

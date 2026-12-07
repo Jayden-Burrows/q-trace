@@ -1,3 +1,0 @@
-$kind: collection
-description: Each call counts against the VirusTotal (500/day) and Site-Shot (100/month) quotas, and the WAF allows only a few requests per minute. Use sparingly.
-order: 2000

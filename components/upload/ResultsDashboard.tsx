@@ -38,19 +38,42 @@ export default function ResultsDashboard({
         <div className="mt-6 aspect-[4/3] w-full animate-pulse rounded-lg bg-ink/10" aria-hidden="true" />
       )}
       {screenshot ? (
-        <div>
-          <Image
-            src={screenshot}
-            alt={`Screenshot of ${view.hostname}`}
-            width={1024}
-            height={768}
-            unoptimized
-            className={"mt-6 h-auto w-full rounded-lg" + (isImageBlurred ? " blur-md rounded-lg" : "")}
-          />
-          <button onClick={() => setIsImageBlurred(() => !isImageBlurred)}>Reveal screenshot</button>
+        <div className="flex flex-col items-center gap-[1rem]">
+          <div className="relative mt-6 w-full">
+            <Image
+              src={screenshot}
+              alt={`Screenshot of ${view.hostname}`}
+              width={1024}
+              height={768}
+              unoptimized
+              className={
+                "h-auto w-full rounded-lg" + (isImageBlurred ? " blur-md" : "")
+              }
+            />
+
+            {isImageBlurred && (
+              <button
+                type="button"
+                className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full text-lime bg-ink p-[0.5rem]"
+                onClick={() => setIsImageBlurred(false)}
+              >
+                Reveal screenshot
+              </button>
+            )}
+          </div>
+
+          {!isImageBlurred && (
+            <button
+              type="button"
+              className="rounded-full text-lime bg-ink p-[0.5rem]"
+              onClick={() => setIsImageBlurred(true)}
+            >
+              Hide screenshot
+            </button>
+          )}
         </div>
       ) : (
-        <div className="mt-6 aspect-[4/3] w-full rounded-lg bg-ink/10">
+        <div className="text-canvas mt-6 aspect-[4/3] w-full rounded-lg bg-ink/10">
           <p>Screenshot Unavailable</p>
         </div>
       )}

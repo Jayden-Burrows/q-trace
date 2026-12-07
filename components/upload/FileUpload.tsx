@@ -1,5 +1,5 @@
 "use client";
-import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useDropzone, FileRejection } from "react-dropzone";
 
 import { UploadIcon } from "@/components/ui/icons";
@@ -23,24 +23,6 @@ const BAD_TYPE_MSG = "Use a PNG, JPG, or WebP image.";
 
 const PRIMARY_BUTTON =
   "inline-flex min-h-[44px] items-center justify-center rounded-full bg-ink px-6 font-bold text-lime transition-opacity disabled:cursor-wait disabled:opacity-50";
-const SECONDARY_BUTTON =
-  "inline-flex min-h-[44px] items-center justify-center rounded-full border-2 border-ink bg-surface px-6 font-bold transition-colors enabled:hover:bg-quiet-wash disabled:cursor-wait disabled:opacity-50";
-
-// The "Use camera" button is only offered on touch devices. On a computer the capture
-// attribute is ignored, so the button would just open the file picker a second time.
-const TOUCH_QUERY = "(pointer: coarse)";
-function subscribeToTouch(onChange: () => void) {
-  const query = window.matchMedia(TOUCH_QUERY);
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
-}
-const isTouchDevice = () => window.matchMedia(TOUCH_QUERY).matches;
-
-function checkFile(file: File): string | null {
-  if (!ACCEPTED_TYPES.includes(file.type)) return BAD_TYPE_MSG;
-  if (file.size > MAX_SIZE) return TOO_LARGE_MSG;
-  return null;
-}
 
 function describeRejection(rejection: FileRejection): string {
   const error = rejection.errors[0];
@@ -59,10 +41,8 @@ function describeRejection(rejection: FileRejection): string {
 export default function SingleFileDropzone({ onFileSelect, disabled = false }: SingleFileDropzoneProps) {
   const [selected, setSelected] = useState<{ file: File; previewUrl: string } | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const cameraInput = useRef<HTMLInputElement>(null);
   // the preview's object URL, kept so it can be released when it is replaced or removed
   const previewUrlRef = useRef<string | null>(null);
-  const hasTouch = useSyncExternalStore(subscribeToTouch, isTouchDevice, () => false);
 
   const acceptFile = useCallback(
     (file: File) => {
@@ -109,21 +89,6 @@ export default function SingleFileDropzone({ onFileSelect, disabled = false }: S
     noClick: true,
     noKeyboard: true,
   });
-
-  // The camera has its own input: with `capture` set, phones open the camera directly
-  // and skip the photo library, so it can't be the same input as "Choose a file".
-  function handleCamera(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    e.target.value = ""; // so taking the same photo again still counts as a change
-    if (!file) return;
-
-    const problem = checkFile(file);
-    if (problem) {
-      setErrorMessage(problem);
-      return;
-    }
-    acceptFile(file);
-  }
 
   useEffect(() => {
     if (disabled) return;
@@ -172,15 +137,6 @@ export default function SingleFileDropzone({ onFileSelect, disabled = false }: S
     <div>
       <div {...getRootProps({ className: boxClass })}>
         <input {...getInputProps()} />
-        <input
-          ref={cameraInput}
-          type="file"
-          accept="image/*"
-          capture="environment"
-          hidden
-          onChange={handleCamera}
-        />
-
         {selected ? (
           <div className="flex items-center gap-4 text-left">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -211,24 +167,18 @@ export default function SingleFileDropzone({ onFileSelect, disabled = false }: S
               {isDragActive ? "Drop the image here" : "Drop a QR image here"}
             </p>
             <p className="mt-2 max-w-sm text-muted">
-              PNG, JPG or WebP, up to 20 MB. The code is read in your browser; only the link is sent out.
+              PNG, JPG or WebP, up to 20 MB. On a phone you can also take a photo. The code is read in your
+              browser; only the link is sent out.
             </p>
             <div className="mt-6 flex flex-wrap justify-center gap-3">
               <button type="button" onClick={open} disabled={disabled} className={PRIMARY_BUTTON}>
                 Choose a file
               </button>
-              {hasTouch && (
-                <button
-                  type="button"
-                  onClick={() => cameraInput.current?.click()}
-                  disabled={disabled}
-                  className={SECONDARY_BUTTON}
-                >
-                  Use camera
-                </button>
-              )}
             </div>
-            {!hasTouch && <p className="mt-4 text-sm text-muted">Or paste an image with Ctrl+V or Cmd+V.</p>}
+            {/* only on devices with a mouse: there is no paste on a phone */}
+            <p className="mt-4 hidden text-sm text-muted pointer-fine:block">
+              Or paste an image with Ctrl+V or Cmd+V.
+            </p>
           </div>
         )}
       </div>

@@ -50,7 +50,9 @@ export default function UploadPage() {
     try {
       const text = await decodeQrCode(file);
       if (text === null) {
-        setError("No QR code found in that image.");
+        setError(
+          "Couldn't find a QR code in that image. If it's a photo, move closer so the code fills about a third of the frame, hold steady, and avoid glare.",
+        );
         return;
       }
 

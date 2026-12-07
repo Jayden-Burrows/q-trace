@@ -1,8 +1,6 @@
 @import "tailwindcss";
 
 :root {
-  color-scheme: light;
-
   --canvas: #f6f8f4;
   --surface: #fcfdfb;
   --ink: #111513;
@@ -42,7 +40,7 @@
   --wave-alarm-b: #fddadf;
 }
 
-@theme inline {
+@theme {
   --color-canvas: var(--canvas);
   --color-surface: var(--surface);
   --color-ink: var(--ink);

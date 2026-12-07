@@ -42,7 +42,7 @@ arrow each.
 
 **Upload a QR image** (`app/upload/page.tsx`)
 1. `components/upload/FileUpload` gives the page a `File` (drop, choose, paste or camera).
-2. `lib/client/decode-qr` reads the text out of the image in the browser; `lib/utils/url` checks it is a web link.
+2. `lib/client/decode-qr` reads the text out of the image in the browser (screenshots and photos, with fallbacks for hard photos); `lib/utils/url` checks it is a web link.
 3. `lib/client/api` calls `/api/external/virus-total` (polling until done), plus `site-shot` and `rdap` in parallel.
 4. The virus-total route saves the scan (`lib/server/db/scans`) and returns the report; `lib/report` turns it into what `components/upload/*` shows.
 
@@ -137,7 +137,7 @@ until the new scan is saved, then the page reloads the code.
 | File | What it does |
 |---|---|
 | `lib/client/api.ts` | Calls to /api/external/* |
-| `lib/client/decode-qr.ts` | Read QR text from an image |
+| `lib/client/decode-qr.ts` | Read QR text from an image: browser detector, then jsQR, then ZXing (wasm) for hard photos |
 | `lib/client/rescan.ts` | Start + poll a rescan |
 | `lib/client/clipboard.ts` | copyText() |
 | `lib/client/useInView.ts` | Hook: is it on screen? |
